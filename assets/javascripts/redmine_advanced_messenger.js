@@ -198,6 +198,9 @@ function showNotification(title, body, data, actions = []) {
 const RAM_LS_GROUP_BY_PROJECTS = 'ram_group_by_projects';
 const RAM_LS_DISPLAY_AS_TABLE = 'ram_display_as_table';
 const RAM_LS_TABLE_SORT = 'ram_table_sort';
+const RAM_LS_FILTER_USERS = 'ram_filter_users';
+const RAM_LS_FILTER_USERS_MODE = 'ram_filter_users_mode';
+const RAM_LS_FILTER_USERS_TEXT = 'ram_filter_users_text';
 const RAM_DEFAULT_TABLE_SORT = [{ col: 'last_note_at', dir: 'desc' }];
 // Columns that default to DESC when a criteria is moved to them (more useful for counts and dates)
 const RAM_DESC_BY_DEFAULT = ['unread', 'last_note_at'];
@@ -245,6 +248,47 @@ function ramApplyMyPageDisplay() {
     $('.ram-table-display').toggle(asTable);
     $('.ram-lines-display').toggle(!asTable);
     $('#ram-table-sort-bar').toggle(asTable);
+    ramApplyUsersFilter();
+}
+
+// @see _FEATUREBOOK/src/MyPageTad.ts: feature_FU_filter_users()
+// Rows/lines carry `data-authors` = logins of the authors of ALL the counted notes (not only of the last one).
+// The text may contain several patterns, separated by spaces or commas; a login matches if it contains (case insensitive) any of them.
+function ramApplyUsersFilter() {
+    const enabled = localStorage.getItem(RAM_LS_FILTER_USERS) === '1';
+    const mode = localStorage.getItem(RAM_LS_FILTER_USERS_MODE) === 'show_only' ? 'show_only' : 'hide';
+    const text = localStorage.getItem(RAM_LS_FILTER_USERS_TEXT) || '';
+    $('#filter-users-toggle').prop('checked', enabled);
+    $('#ram-filter-users-bar').css('display', enabled ? 'flex' : 'none');
+    $('#ram-filter-users-mode').val(mode);
+    const $text = $('#ram-filter-users-text');
+    if ($text.val() !== text) $text.val(text);
+
+    const patterns = text.toLowerCase().split(/[\s,]+/).filter(p => p.length > 0);
+    const active = enabled && patterns.length > 0;
+    $('[data-authors]').each(function () {
+        let visible = true;
+        if (active) {
+            const logins = (this.getAttribute('data-authors') || '').toLowerCase().split(',').filter(l => l.length > 0);
+            const match = logins.some(login => patterns.some(p => login.includes(p)));
+            visible = mode === 'hide' ? !match : match;
+        }
+        $(this).toggleClass('ram-hidden', !visible);
+    });
+    // hide the project groups that remain w/o visible lines/rows
+    $('.my-page-project-group').each(function () {
+        const $items = $(this).find('[data-authors]');
+        $(this).toggleClass('ram-hidden', $items.length > 0 && $items.not('.ram-hidden').length === 0);
+    });
+    ramRestripeTables();
+}
+
+function ramRestripeTables() {
+    $('table.ram-notifications-table > tbody').each(function () {
+        $(this).children('tr').not('.ram-hidden').each((i, row) => {
+            $(row).removeClass('odd even').addClass(i % 2 === 0 ? 'odd' : 'even');
+        });
+    });
 }
 
 function ramRenderSortBar() {
@@ -298,11 +342,9 @@ function ramApplyTableSort() {
         const $tbody = $(this);
         // Array.prototype.sort is stable => equal rows keep the server order
         const rows = $tbody.children('tr').get().sort((a, b) => ramCompareRows(a, b, sort));
-        rows.forEach((row, i) => {
-            $(row).removeClass('odd even').addClass(i % 2 === 0 ? 'odd' : 'even');
-            $tbody.append(row);
-        });
+        rows.forEach(row => $tbody.append(row));
     });
+    ramRestripeTables();
     ramRenderTableHeaders();
     ramRenderSortBar();
 }
@@ -322,6 +364,18 @@ function ramInitMyPageDisplay(config) {
     $(document).on('change', '#group-by-projects-toggle', function () {
         localStorage.setItem(RAM_LS_GROUP_BY_PROJECTS, this.checked ? '1' : '0');
         ramApplyMyPageDisplay();
+    });
+    $(document).on('change', '#filter-users-toggle', function () {
+        localStorage.setItem(RAM_LS_FILTER_USERS, this.checked ? '1' : '0');
+        ramApplyUsersFilter();
+    });
+    $(document).on('change', '#ram-filter-users-mode', function () {
+        localStorage.setItem(RAM_LS_FILTER_USERS_MODE, $(this).val());
+        ramApplyUsersFilter();
+    });
+    $(document).on('input', '#ram-filter-users-text', function () {
+        localStorage.setItem(RAM_LS_FILTER_USERS_TEXT, $(this).val());
+        ramApplyUsersFilter();
     });
     $(document).on('change', '#display-as-table-toggle', function () {
         localStorage.setItem(RAM_LS_DISPLAY_AS_TABLE, this.checked ? '1' : '0');

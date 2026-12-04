@@ -81,7 +81,7 @@ module AdvancedMessengerHelper
     end
 
     def getNotificationsGroupByIssues(read_status, group_by_project = false)
-        notifications = Journal.where("notes != '' AND notes IS NOT NULL AND read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%").order("created_on desc")
+        notifications = Journal.where("notes != '' AND notes IS NOT NULL AND read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%").includes(:user).order("created_on desc")
         getIssue = lambda { |entity| return entity.issue }
         if group_by_project
             return getNotificationsGroupByParentEntityAndProject(notifications, getIssue)
@@ -92,7 +92,7 @@ module AdvancedMessengerHelper
 
     def getNotificationsGroupByTopic(read_status, group_by_project = false)
         getTopic = lambda { |entity| return entity.root }
-        notifications = Message.where("read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%").order("created_on desc")
+        notifications = Message.where("read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%").includes(:author).order("created_on desc")
         if group_by_project
             return getNotificationsGroupByParentEntityAndProject(notifications, getTopic)
         else
@@ -116,6 +116,7 @@ module AdvancedMessengerHelper
                 grouped_notifications[parentEntity.id] = notification_status
             end
             notification_status.count += 1 
+            notification_status.add_author_of(entity)
         end
         return grouped_notifications
     end
@@ -146,6 +147,7 @@ module AdvancedMessengerHelper
             notifications_hash[parentEntity.id].last_notification = entity
         end
         notifications_hash[parentEntity.id].count += 1
+        notifications_hash[parentEntity.id].add_author_of(entity)
       end
 
       # Sort projects alphabetically by name
@@ -254,7 +256,7 @@ module AdvancedMessengerHelper
         user_info = last_user ? "by #{link_to_user(last_user, :class => 'notification-user-link')}" : ""
         display_info = user_info.blank? ? last_date : "#{user_info}, #{last_date}"
 
-        li  = "<li>"
+        li  = "<li #{notification_authors_attr(notification_status)}>"
         li += "<a href='#{unread_link}' style='color: #{notification_count_color(read_status)};'>(#{notification_status.count})</a>"
         li += " <a href='/advanced_messenger/#{issue.id}/-1/mark_not_visible_journals_as_ignored_and_redirect'>##{issue.id} #{issue.subject}</a>"
         li += " - <a href='/projects/#{issue.project.identifier}' style='color: #628DB6; font-weight: normal;'>#{issue.project.name}</a>" if show_project
@@ -271,7 +273,7 @@ module AdvancedMessengerHelper
         user_info = last_user ? "by #{link_to_user(last_user, :class => 'notification-user-link')}" : ""
         display_info = user_info.blank? ? last_date : "#{user_info}, #{last_date}"
 
-        li  = "<li>"
+        li  = "<li #{notification_authors_attr(notification_status)}>"
         li += "<a href='#{unread_link}' style='color: #{notification_count_color(read_status)};'>(#{notification_status.count})</a>"
         li += " <a href='/advanced_messenger/#{topic.board.id}/#{topic.id}/-1/-1/mark_not_visible_messages_as_ignored_and_redirect'>##{topic.id} #{topic.subject}</a>"
         li += " - <a href='/projects/#{topic.board.project.identifier}' style='color: #628DB6; font-weight: normal;'>#{topic.board.project.name}</a>" if show_project
@@ -286,6 +288,11 @@ module AdvancedMessengerHelper
         else
             render_forum_notification_line(notification_status, user, read_status, unread_link, show_project: show_project)
         end
+    end
+
+    # Logins of the authors of all the counted notes/messages (not only of the last one). @see MyPageTad.feature_FU_filter_users
+    def notification_authors_attr(notification_status)
+        "data-authors='#{ERB::Util.h(notification_status.author_logins.join(','))}'"
     end
 
     # Opens a `div.my-page-project-group`; the caller closes it.
@@ -381,7 +388,7 @@ module AdvancedMessengerHelper
         notification_statuses.each_with_index do |notification_status, index|
             data = notification_table_row_data(notification_status, read_status, links[notification_status.parent])
             attrs = data[:sort].map { |key, value| "data-sort-#{key.tr('_', '-')}='#{ERB::Util.h(value.to_s)}'" }.join(' ')
-            s += "<tr class='#{index.even? ? 'odd' : 'even'}' #{attrs}>"
+            s += "<tr class='#{index.even? ? 'odd' : 'even'}' #{attrs} #{notification_authors_attr(notification_status)}>"
             columns.each do |key, _label, css, _numeric|
                 s += "<td class='#{css}'>#{data[:cells][key]}</td>"
             end
