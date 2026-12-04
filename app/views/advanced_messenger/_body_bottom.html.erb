@@ -1,54 +1,20 @@
 <%# ============= My Page notifications ============= %>
 <% if current_page?(:controller => 'my', :action => 'page') %>
     <%= javascript_tag do %>
-        // Set initial state before any content is generated
-        var groupByProjects = localStorage.getItem('ram_group_by_projects') === '1';
-        
         $("#my-page").before(
             "<div id='notifications-placeholder'>" +
-                "<div class='my-page-header'>" +
-                    "<div style='display: flex; align-items: center; justify-content: space-between;'>" +
-                        "<div style='display: flex; align-items: center;'>" +
-                            "<label style='cursor: pointer; display: flex; align-items: center;'>" +
-                                "<input type='checkbox' id='group-by-projects-toggle' style='margin-right: 8px;' " + (groupByProjects ? "checked" : "") + ">" +
-                                "<span style='font-weight: bold; color: #2A5685;'><%=t(:my_page_group_by_projects)%></span>" +
-                            "</label>" +
-                        "</div>" +
-                        "<div>" +
-                            "<a href='/advanced_messenger/users_overview' class='icon icon-users' style='color: #2A5685; text-decoration: none;'><%=t(:users_overview)%></a>" +
-                        "</div>" +
-                    "</div>" +
-                "</div>" +
+                '<%= escape_javascript(render(partial: "advanced_messenger/my_page_header", locals: { show_users_overview: true })) %>' +
             "</div>"
         );
-        
-        // Handle checkbox change
-        $(document).on('change', "#group-by-projects-toggle", function() {
-            localStorage.setItem('ram_group_by_projects', this.checked ? '1' : '0');
-            if (this.checked) {
-                $('.grouped-display').show();
-                $('.non-grouped-display').hide();
-            } else {
-                $('.grouped-display').hide();
-                $('.non-grouped-display').show();
-            }
-        });
     <%end%>
-    
+
     <%= javascript_tag do %>
-        var groupByProjects = localStorage.getItem('ram_group_by_projects') === '1';
         var notificationsContent = '<%= escape_javascript(generate_notifications_content(User.current, true)) %>';
-        
+
         $("#notifications-placeholder").append(notificationsContent);
-        
-        // Apply initial visibility based on localStorage
-        if (groupByProjects) {
-            $('.grouped-display').show();
-            $('.non-grouped-display').hide();
-        } else {
-            $('.grouped-display').hide();
-            $('.non-grouped-display').show();
-        }
+
+        // Apply initial visibility & sort based on localStorage
+        ramInitMyPageDisplay(<%= raw(ram_table_config_json) %>);
     <%end%>
 <%end%>
 

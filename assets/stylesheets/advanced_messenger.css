@@ -227,3 +227,23 @@ body.avatars-on div.journal {
   font-size: 0.9em;
   text-decoration: underline; /* optional, for link styling */
 }
+
+/* My page: display as table; @see _FEATUREBOOK/src/MyPageTad.ts: feature_DAT_display_as_table() */
+table.ram-notifications-table {
+  margin-top: 5px;
+  margin-bottom: 10px;
+}
+
+table.ram-notifications-table th.ram-sortable {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+table.ram-notifications-table th.ram-sortable:hover {
+  text-decoration: underline;
+}
+
+table.ram-notifications-table td.ram-unread,
+table.ram-notifications-table td.ram-last-note-at {
+  white-space: nowrap;
+}

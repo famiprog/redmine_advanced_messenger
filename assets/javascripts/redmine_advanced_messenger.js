@@ -192,3 +192,167 @@ function showNotification(title, body, data, actions = []) {
             });
         });
 }
+// ============= My page: display (group by projects / display as table) & table sort =============
+// @see _FEATUREBOOK/src/MyPageTad.ts: feature_DAT_display_as_table()
+
+const RAM_LS_GROUP_BY_PROJECTS = 'ram_group_by_projects';
+const RAM_LS_DISPLAY_AS_TABLE = 'ram_display_as_table';
+const RAM_LS_TABLE_SORT = 'ram_table_sort';
+const RAM_DEFAULT_TABLE_SORT = [{ col: 'last_note_at', dir: 'desc' }];
+// Columns that default to DESC when a criteria is moved to them (more useful for counts and dates)
+const RAM_DESC_BY_DEFAULT = ['unread', 'last_note_at'];
+
+let ramTableConfig = null;
+
+function ramIsGroupByProjects() {
+    return localStorage.getItem(RAM_LS_GROUP_BY_PROJECTS) === '1';
+}
+
+function ramIsDisplayAsTable() {
+    // default = true
+    return localStorage.getItem(RAM_LS_DISPLAY_AS_TABLE) !== '0';
+}
+
+function ramGetTableSort() {
+    try {
+        const sort = JSON.parse(localStorage.getItem(RAM_LS_TABLE_SORT));
+        const validCols = ramTableConfig.columns.map(c => c.key);
+        if (Array.isArray(sort) && sort.length > 0 && sort.every(c => c && validCols.includes(c.col) && (c.dir === 'asc' || c.dir === 'desc'))) {
+            return sort;
+        }
+    } catch (e) {
+        // invalid => default
+    }
+    return RAM_DEFAULT_TABLE_SORT.map(c => Object.assign({}, c));
+}
+
+function ramSetTableSort(sort) {
+    localStorage.setItem(RAM_LS_TABLE_SORT, JSON.stringify(sort));
+    ramApplyTableSort();
+}
+
+function ramColumn(key) {
+    return ramTableConfig.columns.find(c => c.key === key);
+}
+
+function ramApplyMyPageDisplay() {
+    const grouped = ramIsGroupByProjects();
+    const asTable = ramIsDisplayAsTable();
+    $('#group-by-projects-toggle').prop('checked', grouped);
+    $('#display-as-table-toggle').prop('checked', asTable);
+    $('.grouped-display').toggle(grouped);
+    $('.non-grouped-display').toggle(!grouped);
+    $('.ram-table-display').toggle(asTable);
+    $('.ram-lines-display').toggle(!asTable);
+    $('#ram-table-sort-bar').toggle(asTable);
+}
+
+function ramRenderSortBar() {
+    const sort = ramGetTableSort();
+    const labels = ramTableConfig.labels;
+    const criteria = sort.map(c => $('<span>').text(ramColumn(c.col).label).prop('outerHTML')).join(', ');
+    $('#ram-table-sort-bar').html(
+        '<span style="font-weight: bold; color: #2A5685;">' + $('<span>').text(labels.sort_by).html() + ':</span> ' + criteria +
+        ' | <a href="#" id="ram-table-sort-add">' + $('<span>').text(labels.add).html() + '</a>' +
+        (sort.length > 1 ? ' | <a href="#" id="ram-table-sort-remove">' + $('<span>').text(labels.remove).html() + '</a>' : '')
+    );
+}
+
+function ramRenderTableHeaders() {
+    const sort = ramGetTableSort();
+    $('table.ram-notifications-table th.ram-sortable').each(function () {
+        const $th = $(this);
+        const col = $th.data('col');
+        const index = sort.findIndex(c => c.col === col);
+        $th.find('.ram-sort-indicator').remove();
+        if (index >= 0) {
+            const arrow = sort[index].dir === 'asc' ? '▲' : '▼';
+            // show the level only when there are several criteria
+            $th.append($('<span class="ram-sort-indicator">').text(' ' + arrow + (sort.length > 1 ? (index + 1) : '')));
+        }
+    });
+}
+
+function ramCompareRows(a, b, sort) {
+    for (const c of sort) {
+        const attr = 'data-sort-' + c.col.replace(/_/g, '-');
+        const va = a.getAttribute(attr);
+        const vb = b.getAttribute(attr);
+        let result;
+        if (ramColumn(c.col).numeric) {
+            result = (Number(va) || 0) - (Number(vb) || 0);
+        } else {
+            result = String(va ?? '').localeCompare(String(vb ?? ''), undefined, { sensitivity: 'base', numeric: true });
+        }
+        if (result !== 0) {
+            return c.dir === 'asc' ? result : -result;
+        }
+    }
+    return 0;
+}
+
+function ramApplyTableSort() {
+    if (!ramTableConfig) return;
+    const sort = ramGetTableSort();
+    $('table.ram-notifications-table > tbody').each(function () {
+        const $tbody = $(this);
+        // Array.prototype.sort is stable => equal rows keep the server order
+        const rows = $tbody.children('tr').get().sort((a, b) => ramCompareRows(a, b, sort));
+        rows.forEach((row, i) => {
+            $(row).removeClass('odd even').addClass(i % 2 === 0 ? 'odd' : 'even');
+            $tbody.append(row);
+        });
+    });
+    ramRenderTableHeaders();
+    ramRenderSortBar();
+}
+
+/**
+ * Called once per page (My page and "Notifications for user"), after the header and the content are in the DOM.
+ * @param config cf. ram_table_config_json() in advanced_messenger_helper.rb
+ */
+function ramInitMyPageDisplay(config) {
+    ramTableConfig = config;
+    ramApplyMyPageDisplay();
+    ramApplyTableSort();
+
+    if (ramInitMyPageDisplay.listenersRegistered) return;
+    ramInitMyPageDisplay.listenersRegistered = true;
+
+    $(document).on('change', '#group-by-projects-toggle', function () {
+        localStorage.setItem(RAM_LS_GROUP_BY_PROJECTS, this.checked ? '1' : '0');
+        ramApplyMyPageDisplay();
+    });
+    $(document).on('change', '#display-as-table-toggle', function () {
+        localStorage.setItem(RAM_LS_DISPLAY_AS_TABLE, this.checked ? '1' : '0');
+        ramApplyMyPageDisplay();
+    });
+    // Click on column header: adjusts the latest criteria. Same column => toggle ASC/DESC; otherwise move the criteria to this column.
+    $(document).on('click', 'table.ram-notifications-table th.ram-sortable', function () {
+        const col = $(this).data('col');
+        const sort = ramGetTableSort();
+        const last = sort[sort.length - 1];
+        if (last.col === col) {
+            last.dir = last.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+            // a column used by a previous level would be useless in the latest one; so we remove it from there
+            const previousIndex = sort.findIndex(c => c.col === col);
+            if (previousIndex >= 0) sort.splice(previousIndex, 1);
+            last.col = col;
+            last.dir = RAM_DESC_BY_DEFAULT.includes(col) ? 'desc' : 'asc';
+        }
+        ramSetTableSort(sort);
+    });
+    $(document).on('click', '#ram-table-sort-add', function (e) {
+        e.preventDefault();
+        const sort = ramGetTableSort();
+        sort.push({ col: 'last_note_at', dir: RAM_DESC_BY_DEFAULT.includes('last_note_at') ? 'desc' : 'asc' });
+        ramSetTableSort(sort);
+    });
+    $(document).on('click', '#ram-table-sort-remove', function (e) {
+        e.preventDefault();
+        const sort = ramGetTableSort();
+        if (sort.length > 1) sort.pop();
+        ramSetTableSort(sort);
+    });
+}

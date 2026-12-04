@@ -1,0 +1,21 @@
+<%# Header for "My page" and "Notifications for user". Checkboxes are synced from local storage by ramInitMyPageDisplay(). %>
+<div class="my-page-header">
+  <div style="display: flex; align-items: center; justify-content: space-between;">
+    <div style="display: flex; align-items: center; gap: 20px;">
+      <label style="cursor: pointer; display: flex; align-items: center;">
+        <input type="checkbox" id="group-by-projects-toggle" style="margin-right: 8px;">
+        <span style="font-weight: bold; color: #2A5685;"><%= t(:my_page_group_by_projects) %></span>
+      </label>
+      <label style="cursor: pointer; display: flex; align-items: center;">
+        <input type="checkbox" id="display-as-table-toggle" style="margin-right: 8px;">
+        <span style="font-weight: bold; color: #2A5685;"><%= t(:my_page_display_as_table) %></span>
+      </label>
+    </div>
+    <% if show_users_overview %>
+      <div>
+        <a href="/advanced_messenger/users_overview" class="icon icon-users" style="color: #2A5685; text-decoration: none;"><%= t(:users_overview) %></a>
+      </div>
+    <% end %>
+  </div>
+  <div id="ram-table-sort-bar" style="margin-top: 8px; display: none;"></div>
+</div>

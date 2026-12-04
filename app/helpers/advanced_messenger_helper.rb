@@ -280,6 +280,117 @@ module AdvancedMessengerHelper
         li
     end
 
+    def render_notification_line(notification_status, user, read_status, unread_link, show_project:)
+        if notification_status.parent.is_a?(Issue)
+            render_issue_notification_line(notification_status, user, read_status, unread_link, show_project: show_project)
+        else
+            render_forum_notification_line(notification_status, user, read_status, unread_link, show_project: show_project)
+        end
+    end
+
+    # Opens a `div.my-page-project-group`; the caller closes it.
+    def render_project_group_header(project_data)
+        project_total = project_data[:notifications].values.sum(&:count)
+        s  = "<div class='my-page-project-group'>"
+        s += "<h4 class='my-page-project-header'>"
+        s += "<a href='/projects/#{project_data[:project].identifier}'>(#{project_total}) #{ERB::Util.h(project_data[:project].name)}</a>"
+        s += "</h4>"
+        s
+    end
+
+    # [key, label, css class of the cell, numeric sort?]; @see MyPageTad.feature_DAT_display_as_table
+    # Keys are used in local storage (sort criteria), so don't rename them lightly.
+    def ram_table_columns
+        [
+            ['unread',       t(:unread_notifications), 'ram-unread',       true],
+            ['id',           '#',                      'id',               true],
+            ['project',      l(:field_project),        'project',          false],
+            ['subject',      l(:field_subject),        'subject',          false],
+            ['tracker',      l(:field_tracker),        'tracker',          false],
+            ['status',       l(:field_status),         'status',           false],
+            ['last_note_by', t(:my_page_table_last_note_by), 'ram-last-note-by', false],
+            ['last_note_at', t(:my_page_table_last_note_at), 'ram-last-note-at', true],
+        ]
+    end
+
+    # JSON consumed by `ramInitMyPageDisplay()`, @see redmine_advanced_messenger.js
+    def ram_table_config_json
+        {
+            columns: ram_table_columns.map { |key, label, _css, numeric| { key: key, label: label, numeric: numeric } },
+            labels: {
+                sort_by: t(:my_page_table_sort_by),
+                add: t(:my_page_table_sort_add),
+                remove: t(:my_page_table_sort_remove),
+            }
+        }.to_json
+    end
+
+    # Returns { sort: { key => value }, cells: { key => html } } for a row of the notifications table.
+    def notification_table_row_data(notification_status, read_status, unread_link)
+        parent = notification_status.parent
+        last_notification = notification_status.last_notification
+        if parent.is_a?(Issue)
+            project = parent.project
+            tracker = parent.tracker&.name.to_s
+            status = parent.status&.name.to_s
+            last_user = last_notification&.user
+            title_link = "/advanced_messenger/#{parent.id}/-1/mark_not_visible_journals_as_ignored_and_redirect"
+        else
+            project = parent.board.project
+            tracker = ""
+            status = ""
+            last_user = last_notification&.author
+            title_link = "/advanced_messenger/#{parent.board.id}/#{parent.id}/-1/-1/mark_not_visible_messages_as_ignored_and_redirect"
+        end
+        last_date = last_notification&.created_on
+
+        {
+            sort: {
+                'unread' => notification_status.count,
+                'id' => parent.id,
+                'project' => project.name,
+                'subject' => parent.subject.to_s,
+                'tracker' => tracker,
+                'status' => status,
+                'last_note_by' => last_user ? last_user.name : "",
+                'last_note_at' => last_date ? last_date.to_i : 0,
+            },
+            cells: {
+                'unread' => "<a href='#{unread_link}' style='color: #{notification_count_color(read_status)}; font-weight: bold;'>(#{notification_status.count})</a>",
+                'id' => "<a href='#{title_link}'>#{parent.id}</a>",
+                'project' => "<a href='/projects/#{project.identifier}' style='color: #628DB6; font-weight: normal;'>#{ERB::Util.h(project.name)}</a>",
+                'subject' => "<a href='#{title_link}' style='font-weight: bold;'>#{ERB::Util.h(parent.subject)}</a>",
+                'tracker' => ERB::Util.h(tracker),
+                'status' => ERB::Util.h(status),
+                'last_note_by' => last_user ? link_to_user(last_user, :class => 'notification-user-link') : "",
+                'last_note_at' => last_date ? "<span style='color: #999; font-size: 0.9em;'>#{time_tag_without_link_to_activity(last_date)}</span>" : "",
+            }
+        }
+    end
+
+    # Standard Redmine table visuals. Rows carry `data-sort-<key>` attributes; sorting is done client side.
+    # @see MyPageTad.feature_DAT_display_as_table
+    def render_notifications_table(notification_statuses, read_status, links)
+        columns = ram_table_columns
+        s  = "<div class='autoscroll'><table class='list issues odd-even ram-notifications-table'>"
+        s += "<thead><tr>"
+        columns.each do |key, label, css, _numeric|
+            s += "<th class='ram-sortable' data-col='#{key}'>#{ERB::Util.h(label)}</th>"
+        end
+        s += "</tr></thead><tbody>"
+        notification_statuses.each_with_index do |notification_status, index|
+            data = notification_table_row_data(notification_status, read_status, links[notification_status.parent])
+            attrs = data[:sort].map { |key, value| "data-sort-#{key.tr('_', '-')}='#{ERB::Util.h(value.to_s)}'" }.join(' ')
+            s += "<tr class='#{index.even? ? 'odd' : 'even'}' #{attrs}>"
+            columns.each do |key, _label, css, _numeric|
+                s += "<td class='#{css}'>#{data[:cells][key]}</td>"
+            end
+            s += "</tr>"
+        end
+        s += "</tbody></table></div>"
+        s
+    end
+
     def generate_notifications_content(user = User.current, for_javascript = false)
         # Temporarily switch to the target user for notification calculations
         original_user = User.current
@@ -335,102 +446,63 @@ module AdvancedMessengerHelper
         
         issues_or_forum_data.each do |issues_or_forum|
             if issues_or_forum[:grouped_notifications].count == 0
-                if for_javascript
-                    content += "<div style='margin-bottom:20px'>"
-                    content += "<h3 class='my-page-notification-heading'>(0) #{t(issues_or_forum[:my_page_no_notifications_text])}</h3>"
-                    content += "</div>"
-                else
-                    content += "<div style='margin-bottom:20px'>"
-                    content += "<h3 class='my-page-notification-heading'>(0) #{t(issues_or_forum[:my_page_no_notifications_text])}</h3>"
-                    content += "</div>"
-                end
-            else
-                total_count = issues_or_forum[:grouped_notifications].values.sum(&:count)
-                
-                if for_javascript
-                    content += "<h3 class='my-page-notification-heading'>(#{total_count}) #{t(issues_or_forum[:my_page_notifications_text])}</h3>"
-                    
-                    # Non-grouped display
-                    content += "<div class='my-page-notifications non-grouped-display' style='display: none;'>"
-                    content += "<ul style='list-style-type: none; padding-inline-start: 15px; font-weight: bold;'>"
-                    issues_or_forum[:grouped_notifications].each_value do |notification_status|
-                        if notification_status.parent.is_a?(Issue)
-                            content += render_issue_notification_line(notification_status, user, issues_or_forum[:read_status], issues_or_forum[:get_link].call(notification_status.parent), show_project: true)
-                        else
-                            content += render_forum_notification_line(notification_status, user, issues_or_forum[:read_status], issues_or_forum[:get_link].call(notification_status.parent), show_project: true)
-                        end
-                    end
-                    content += "</ul>"
-                    content += "</div>"
-                    
-                    # Grouped display
-                    content += "<div class='my-page-notifications grouped-display'>"
-                    issues_or_forum[:grouped_notifications_grouped].each do |project_id, project_data|
-                        if project_data[:project]
-                            project_total = project_data[:notifications].values.sum(&:count)
-                            content += "<div class='my-page-project-group'>"
-                            content += "<h4 class='my-page-project-header'>"
-                            content += "<a href='/projects/#{project_data[:project].identifier}'>"
-                            content += "(#{project_total}) #{project_data[:project].name}"
-                            content += "</a>"
-                            content += "</h4>"
-                            content += "<ul class='my-page-project-notifications'>"
-                            project_data[:notifications].each_value do |notification_status|
-                                if notification_status.parent.is_a?(Issue)
-                                    content += render_issue_notification_line(notification_status, user, issues_or_forum[:read_status], issues_or_forum[:get_link].call(notification_status.parent), show_project: false)
-                                else
-                                    content += render_forum_notification_line(notification_status, user, issues_or_forum[:read_status], issues_or_forum[:get_link].call(notification_status.parent), show_project: false)
-                                end
-                            end
-                            content += "</ul>"
-                            content += "</div>"
-                        end
-                    end
-                    content += "</div>"
-                else
-                    content += "<div class='my-page-notifications'>"
-                    content += "<h3 class='my-page-notification-heading'>(#{total_count}) #{t(issues_or_forum[:my_page_notifications_text])}</h3>"
-                    
-                    # Non-grouped display
-                    content += "<div class='my-page-notifications non-grouped-display'>"
-                    content += "<ul style='list-style-type: none; padding-inline-start: 15px; font-weight: bold;'>"
-                    issues_or_forum[:grouped_notifications].each_value do |notification_status|
-                        if notification_status.parent.is_a?(Issue)
-                            content += render_issue_notification_line(notification_status, user, issues_or_forum[:read_status], issues_or_forum[:get_link].call(notification_status.parent), show_project: true)
-                        else
-                            content += render_forum_notification_line(notification_status, user, issues_or_forum[:read_status], issues_or_forum[:get_link].call(notification_status.parent), show_project: true)
-                        end
-                    end
-                    content += "</ul>"
-                    content += "</div>"
-                    
-                    # Grouped display
-                    content += "<div class='my-page-notifications grouped-display' style='display: none;'>"
-                    issues_or_forum[:grouped_notifications_grouped].each do |project_id, project_data|
-                        if project_data[:project]
-                            project_total = project_data[:notifications].values.sum(&:count)
-                            content += "<div class='my-page-project-group'>"
-                            content += "<h4 class='my-page-project-header'>"
-                            content += "<a href='/projects/#{project_data[:project].identifier}'>"
-                            content += "(#{project_total}) #{project_data[:project].name}"
-                            content += "</a>"
-                            content += "</h4>"
-                            content += "<ul class='my-page-project-notifications'>"
-                            project_data[:notifications].each_value do |notification_status|
-                                if notification_status.parent.is_a?(Issue)
-                                    content += render_issue_notification_line(notification_status, user, issues_or_forum[:read_status], issues_or_forum[:get_link].call(notification_status.parent), show_project: false)
-                                else
-                                    content += render_forum_notification_line(notification_status, user, issues_or_forum[:read_status], issues_or_forum[:get_link].call(notification_status.parent), show_project: false)
-                                end
-                            end
-                            content += "</ul>"
-                            content += "</div>"
-                        end
-                    end
-                    content += "</div>"
-                    content += "</div>"
-                end
+                content += "<div style='margin-bottom:20px'>"
+                content += "<h3 class='my-page-notification-heading'>(0) #{t(issues_or_forum[:my_page_no_notifications_text])}</h3>"
+                content += "</div>"
+                next
             end
+
+            total_count = issues_or_forum[:grouped_notifications].values.sum(&:count)
+            read_status = issues_or_forum[:read_status]
+            # computing the link triggers queries; compute it once per parent, and share it between "lines" and "table" displays
+            links = Hash.new { |h, parent| h[parent] = issues_or_forum[:get_link].call(parent) }
+
+            content += "<div class='my-page-notifications'>" unless for_javascript
+            content += "<h3 class='my-page-notification-heading'>(#{total_count}) #{t(issues_or_forum[:my_page_notifications_text])}</h3>"
+
+            # Legacy display: lines (@see MyPageTad.feature_lineDisplay)
+            content += "<div class='ram-lines-display'>"
+            # Non-grouped display
+            content += "<div class='my-page-notifications non-grouped-display'>"
+            content += "<ul style='list-style-type: none; padding-inline-start: 15px; font-weight: bold;'>"
+            issues_or_forum[:grouped_notifications].each_value do |notification_status|
+                content += render_notification_line(notification_status, user, read_status, links[notification_status.parent], show_project: true)
+            end
+            content += "</ul>"
+            content += "</div>"
+            # Grouped display
+            content += "<div class='my-page-notifications grouped-display'>"
+            issues_or_forum[:grouped_notifications_grouped].each do |project_id, project_data|
+                next unless project_data[:project]
+                content += render_project_group_header(project_data)
+                content += "<ul class='my-page-project-notifications'>"
+                project_data[:notifications].each_value do |notification_status|
+                    content += render_notification_line(notification_status, user, read_status, links[notification_status.parent], show_project: false)
+                end
+                content += "</ul>"
+                content += "</div>"
+            end
+            content += "</div>"
+            content += "</div>"
+
+            # Table display (@see MyPageTad.feature_DAT_display_as_table)
+            content += "<div class='ram-table-display'>"
+            # Non-grouped display
+            content += "<div class='my-page-notifications non-grouped-display'>"
+            content += render_notifications_table(issues_or_forum[:grouped_notifications].values, read_status, links)
+            content += "</div>"
+            # Grouped display
+            content += "<div class='my-page-notifications grouped-display'>"
+            issues_or_forum[:grouped_notifications_grouped].each do |project_id, project_data|
+                next unless project_data[:project]
+                content += render_project_group_header(project_data)
+                content += render_notifications_table(project_data[:notifications].values, read_status, links)
+                content += "</div>"
+            end
+            content += "</div>"
+            content += "</div>"
+
+            content += "</div>" unless for_javascript
         end
         
         content.html_safe

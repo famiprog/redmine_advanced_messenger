@@ -4,6 +4,8 @@ Go to [Featurebook > Index](FEATUREBOOK.md)
 ## TOC
 
 * [`@Scenario` `feature_lineDisplay()`](#feature_lineDisplay)
+* [`@Scenario` `feature_DAT_display_as_table()`](#feature_DAT_display_as_table)
+* [`@Scenario` `feature_FU_filter_users()`](#feature_FU_filter_users)
 
 ## Scenarios
 
@@ -56,5 +58,59 @@ Lazy i.e. there is the initial phase which is "a bit wrong". But it "self heals"
 
 For simplicity. An initial version would try to keep the things synchronized. But it was more code. And besides, there are other
 scenarios where: at t0 I see note 123. At t1, I don't see it any more. E.g. the permissions for the user are updated.
+</td></tr>
+</table>
+
+<a id="feature_DAT_display_as_table"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `feature_DAT_display_as_table()`<br />
+</td></tr>
+<tr><td>
+
+![image.png](../featurebook-img/MyPageTad/feature_DAT_display_as_table/image.png)
+
+In the header, there is a checkbox `Display as table`. Default = true. It's state is saved in local storage,
+similar to other stuff in the header (e.g. `Group by projects`). This controls whether the display is done
+via this feature, or via the legacy method (lines w/ elements w/ different formatting).
+
+The table uses the standard Redmine table visuals. W/ columns: `Unread`, `#`, `Project`, `Subject`, `Tracker`, `Status`, `Last note by`, `Last note at`.
+Formatting (bold, red, etc.) is reused from the legacy method.
+
+## Multi column sort
+
+There is a header that shows e.g. `Sort by: Tracker, Subject | Add | Remove`. This means we have a 2
+criteria sort. Client side. Stored in local storage.
+
+Clicking on column header adjusts the latest criteria (e.g. `Subject`): ASC or DESC. Or move criteria to another column.
+
+`Add` adds a new criteria/level, defaulting to `Last note at`. `Remove` removes the latest criteria/level.
+
+The default sort is by `Last note at`, DESC.
+
+## Other details
+- **Table + Group by projects:** you get one table per project, each under its project heading.
+- **Forum topics:** `Tracker` and `Status` are left empty, since topics have neither.
+- **Moving a criterion:** if the column you click is already used by an earlier criterion, that earlier one is removed.
+- **Default direction:** when a criterion moves to `Unread` or `Last note at` it starts DESC. Other columns start ASC.
+</td></tr>
+</table>
+
+<a id="feature_FU_filter_users"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `feature_FU_filter_users()`<br />
+</td></tr>
+<tr><td>
+
+![image.png](../featurebook-img/MyPageTad/feature_FU_filter_users/image.png)
+
+The header shows a checkbox: `Filter users`. On click, a new line appears in the header:
+
+* Combobox: `Hide` / `Show only`
+* "the users w/ logins %like%:"
+* Textbox
 </td></tr>
 </table>
