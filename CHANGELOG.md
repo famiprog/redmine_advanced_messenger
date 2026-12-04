@@ -1,5 +1,9 @@
 ## Unreleased
 
+## 1.6.0
+
+* [MyPageTad.md](_FEATUREBOOK/featurebook/MyPageTad.md) - `feature_DAT_display_as_table`, `feature_FU_filter_users`
+
 ## 1.5.1
 
 * Fixed: For the case: user had rights to see an unread note, but now he/she doesn't have. The red link was broken.
