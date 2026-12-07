@@ -33,10 +33,12 @@ body.avatars-on div.journal {
   display: inline !important;
 }
 
-/* The expand / collapse toggle is an empty <a class="icon icon-toggle-..."> (see renderExpandCollapseButton).
+/* The expand / collapse toggle (see renderExpandCollapseButton) and the users tooltip trigger
+   (see renderReadIndicatorsForAllUsers) are empty <a class="icon icon-..."> elements.
    Since Redmine 6, .icon is "display: inline-flex", so an empty element has height 0 and is invisible.
    min-height has no effect on a plain inline element (Redmine 5), so this is safe for both. */
-.expand-collapse-icon-placeholder a.icon {
+.expand-collapse-icon-placeholder a.icon,
+.users_initials_and_tooltip_placeholder a.icon {
   min-height: 16px;
   vertical-align: middle;
 }
