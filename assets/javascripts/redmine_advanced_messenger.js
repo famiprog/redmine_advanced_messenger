@@ -2,7 +2,8 @@ const PWA_START_URL = "/my/page";
 const PWA_BADGE_VALUE = "PWA_BADGE_VALUE";
 const PWA_DISPLAYED_NOTIFICATIONS = "PWA_DISPLAYED_NOTIFICATIONS";
 const PWA_READ_BRIEFLY_NOTIFICATIONS_COUNT = "PWA_READ_BRIEFLY_NOTIFICATIONS_COUNT";
-const PWA_RELATIVE_PATH = "/plugin_assets/redmine_advanced_messenger/pwa/service-worker.js";
+// Since Redmine 6 the PWA files are served by AdvancedMessengerPwaController (stable URL, no asset digest)
+const PWA_RELATIVE_PATH = "/advanced_messenger/pwa/service-worker.js";
 
 // register service worker
 function registerPWAServiceWorker() {
@@ -184,7 +185,7 @@ function showNotification(title, body, data, actions = []) {
             registration.showNotification(title, {
                 body: body,
                 tag: "RedmineAdvancedMessengerNotification_" + new Date().getTime().toString(),
-                icon: "../../favicon.ico",
+                icon: "/advanced_messenger/pwa/favicon.ico",
                 data: data,
                 // disable notification being displayed until is clicked
                 // requireInteraction: true,

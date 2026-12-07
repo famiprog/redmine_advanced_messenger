@@ -13,3 +13,5 @@ get 'advanced_messenger/:issue_id/:note_id/mark_not_visible_journals_as_ignored_
 get 'advanced_messenger/:board_id/:topic_id/:page_number/:unread_message_id/mark_not_visible_messages_as_ignored_and_redirect', to: 'advanced_messenger#mark_not_visible_messages_as_ignored_and_redirect'
 get 'advanced_messenger/users_overview', to: 'advanced_messenger#users_overview'
 get 'advanced_messenger/user/:id/notifications', to: 'advanced_messenger#user_notifications'
+# PWA files (manifest, service worker, icons) with a stable URL, see AdvancedMessengerPwaController
+get 'advanced_messenger/pwa/:file', to: 'advanced_messenger_pwa#show', as: 'advanced_messenger_pwa_file', constraints: { file: /[A-Za-z0-9_.-]+/ }, format: false
