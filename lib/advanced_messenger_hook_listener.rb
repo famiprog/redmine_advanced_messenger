@@ -12,7 +12,9 @@ class AdvancedMessengerHookListener < Redmine::Hook::ViewListener
 
     def view_journals_update_js_bottom(context={ })
         context[:controller].send(:render_to_string, {
-            :partial => "advanced_messenger/journals_update_js_bottom.js.erb",
+            # no format in the partial name: since Rails 7 (Redmine 6) "name.js.erb" is no longer found
+            :partial => "advanced_messenger/journals_update_js_bottom",
+            :formats => [:js],
             :locals => context
         })
     end
