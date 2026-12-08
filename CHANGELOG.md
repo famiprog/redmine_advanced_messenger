@@ -1,5 +1,9 @@
 ## Unreleased
 
+## 1.7.0
+
+Redmine 6.0 compatibility
+
 ## 1.6.0
 
 * [MyPageTad.md](_FEATUREBOOK/featurebook/MyPageTad.md) - `feature_DAT_display_as_table`, `feature_FU_filter_users`
