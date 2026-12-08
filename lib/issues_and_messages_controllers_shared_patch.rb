@@ -13,6 +13,10 @@ module IssuesAndMessagesControllersSharedPatch
         if (AdvancedMessengerSettings.get_setting(:disable_fix_for_scroll_to_anchor) == '1' || !User.current.logged?)
           return
         end
+        # Only the HTML page is rewritten (not JSON/XML API, atom, pdf).
+        # Since Redmine 6.0 IssuesController#show loads @journals for API requests only with ?include=journals,
+        # so entities can be nil there.
+        return if entities.nil? || !request.format.html?
 
         entities.each do |entity|
           if shouldExcludeEntity.call(entity)
