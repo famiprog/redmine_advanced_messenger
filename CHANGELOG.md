@@ -1,8 +1,12 @@
 ## Unreleased
 
+## 1.7.1
+
+Redmine 6.0 API compatibility.
+
 ## 1.7.0
 
-Redmine 6.0 compatibility
+Redmine 6.0 compatibility.
 
 ## 1.6.0
 
