@@ -30,7 +30,8 @@ module AdvancedMessengerMessagesControllerPatch
         #     <div class="wiki">
         #     </div> 
         #   </div>
-        lambda {|message_id| '(class="message">(?:(?!id="message-)(?:.|\n))*?class="wiki">)((?:.|\n)*?)(<\/div>)'},
+        # Redmine 7: <div id="message_topic_wiki" class="wiki" data-quote-reply-target="content">
+        lambda {|message_id| '(class="message">(?:(?!id="message-)(?:.|\n))*?class="wiki"[^>]*>)((?:.|\n)*?)(<\/div>)'},
         # This regexp resambles to the initial part of the one above, except the capturing groups and the "wiki" keyword)
         lambda {|message_id| ['(class="message">(?:(?!id="message-)(?:.|\n))*?class="attachments)(")']})
 
@@ -47,7 +48,8 @@ module AdvancedMessengerMessagesControllerPatch
         #     <div class="wiki">
         #     </div> 
         #   </div>
-        lambda {|message_id| '(id="message-' + message_id + '"(?:(?!id="message-)(?:.|\n))*?class="wiki">)((?:.|\n)*?)(<\/div>)'},
+        # Redmine 7: <div class="wiki journal-content" data-quote-reply-target="content">
+        lambda {|message_id| '(id="message-' + message_id + '"(?:(?!id="message-)(?:.|\n))*?class="wiki[^"]*"[^>]*>)((?:.|\n)*?)(<\/div>)'},
         # This regexp resambles to the initial part of the one above, except the capturing groups and the "wiki" keyword)
         lambda {|message_id| ['(id="message-' + message_id + '"(?:(?!id="message-)(?:.|\n))*?class="attachments)(")']})
     end

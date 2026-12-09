@@ -25,7 +25,13 @@
 %>
 <% if User.current.logged? && current_controller == 'messages' && current_action == 'show' && @topic != nil %>
     <%= javascript_tag do%>
-        var messageDOMNode = $("#content").children(".contextual, h2, .message").wrapAll("<div id='topic-wrapper' class='forum-topic'></div>").parent();
+        var messageDOMNode = $("#content").children(".contextual, h2, .message");
+        if (messageDOMNode.length > 0) {
+            messageDOMNode = messageDOMNode.wrapAll("<div id='topic-wrapper' class='forum-topic'></div>").parent();
+        } else {
+            // Redmine 7: the topic (.contextual, h2, .message) is already wrapped in a <div data-controller="quote-reply">
+            messageDOMNode = $("#content").children("[data-controller='quote-reply']").first().attr('id', 'topic-wrapper').addClass('forum-topic');
+        }
         renderPluginForMessageOrJournal("<%= @topic.id %>", <%= @topic.read_by_users.html_safe %>,"<%= truncate_message_and_escape_javascript(@topic.content.to_s) %>", 
                                     '<%=l(:label_time_ago, :time => time_tag(@topic.created_on).html_safe).html_safe%>', messageDOMNode, "h2", ".wiki", "update_message_read_by_users",
                                     <%= raw(getUsersReadStatus(@topic.read_by_users).to_json)%>);

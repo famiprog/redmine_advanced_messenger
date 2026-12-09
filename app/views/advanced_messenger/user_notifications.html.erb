@@ -3,7 +3,7 @@
 <% end %>
 
 <div class="contextual">
-  <%= link_to l(:label_back), {:controller => 'advanced_messenger', :action => 'users_overview'}, {:class => 'icon icon-back'} %>
+  <%= link_to sprite_icon('angle-left', l(:label_back)), {:controller => 'advanced_messenger', :action => 'users_overview'}, {:class => 'icon icon-back'} %>
 </div>
 
 <h2><%= l(:user_notifications_title, :user => @user.name) %></h2>

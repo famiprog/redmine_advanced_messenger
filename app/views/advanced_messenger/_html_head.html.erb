@@ -11,7 +11,8 @@
     registerPWAServiceWorker();
 <% end %>
 <%# ============= Global unread notifications indicator located on main title bar  ============= %>
-<%if (AdvancedMessengerSettings.get_setting(:show_unread_notifications) == '1')%>
+<%# Only for logged users: for anonymous (e.g. on the sign in page) unread_notifications_count answers 403 %>
+<%if User.current.logged? && (AdvancedMessengerSettings.get_setting(:show_unread_notifications) == '1')%>
     <%= javascript_tag do%>
         const notificationActions = [{ action: 'markAsReadAndOpenMessage', title: '<%=t(:pwa_mark_as_read_and_open_action_title)%>', type: 'button' },
                 { action: 'markAsReadAndSubmitAnswer', type: 'text', title: '<%=t(:pwa_mark_as_read_and_submit_answer_action_title)%>', placeholder: '<%=t(:pwa_mark_as_read_and_submit_answer_action_input_placeholder)%>' }];
@@ -62,7 +63,13 @@
         }
 
         jQuery( document ).ready(function() {
-            $("div#loggedas").append("<span id='all-unread-notifications-indicator'><span>");
+            if ($("div#loggedas").length > 0) {
+                $("div#loggedas").append("<span id='all-unread-notifications-indicator'><span>");
+            } else {
+                // Redmine 7 has no "Logged in as" div: show the indicator in the top bar, before the avatar (account dropdown)
+                // (.top-menu__links: its link is styled like the other top links)
+                $("#top-menu .profile-menu #account").before("<span id='all-unread-notifications-indicator' class='top-menu__links'><span>");
+            }
             requestAndRenderGlobalUnreadNotificationsIndicator();
             // Only refresh periodically when in PWA mode (My page redirect, badge, notifications). No periodic update of the header indicator in normal browser mode.
             if (checkPWA()) {
@@ -110,8 +117,15 @@
         }
 
         function renderExpandCollapseButton(expanded, currentNode, entityId, endpoint) {
-            const cssClass = expanded ? 'icon icon-toggle-minus' : 'icon icon-toggle-plus';
-            currentNode.find('.expand-collapse-icon-placeholder').html(
+            const placeholder = currentNode.find('.expand-collapse-icon-placeholder');
+            if (placeholder.hasClass('ram-no-toggle')) {
+                // see renderExpandAndReadIndicatorForCurrentUser
+                placeholder.html('');
+                return;
+            }
+            // The icon-toggle-* class keeps the state (see _journals_update_js_bottom) and shows the plugin's PNG (see the css)
+            const cssClass = expanded ? 'icon-toggle-minus' : 'icon-toggle-plus';
+            placeholder.html(
                 "<a class='" + cssClass + "' data-remote='true' rel='nofollow' data-method='post' href='/advanced_messenger/" + entityId + "/" + (expanded ? 2 : 1) + "/" + endpoint + "'></a>"
             );
         }
@@ -125,7 +139,7 @@
             var showOrHide = (node, isVisible) => isVisible ? node.removeClass("ram-hidden") : node.addClass("ram-hidden") 
             // ======= Show or hide content ======
             showOrHide(currentNode.find('.message-content'), expanded);
-            showOrHide(currentNode.find('.details'), expanded);
+            showOrHide(currentNode.find('.details, .journal-details'), expanded); // .journal-details: Redmine 7
             showOrHide(currentNode.find('.thumbnails'), expanded);
             showOrHide(currentNode.find('.attachments'), expanded);
             // ====== Show or hide preview ======
@@ -151,6 +165,10 @@
             const readValue = readByUsers[currentUserId]?.read;
             let color = !isOfInterestForCurrentUser ? "#628DB6" : (readValue == <%=AdvancedMessengerHelper::UNREAD%>  ? RED : (readValue == <%=AdvancedMessengerHelper::IGNORED%>  ? GREY : (readValue == <%=AdvancedMessengerHelper::READ_BRIEFLY%> ? ORANGE : GREEN))) 
             const collapsed = readByUsers[currentUserId]?.collapsed;
+
+            // Only the users in the list (of interest) can expand / collapse the message.
+            // Exception: a message already collapsed by another user (stored as {collapsed: 1}) keeps the button, to be expanded back
+            currentNode.find('.expand-collapse-icon-placeholder').toggleClass('ram-no-toggle', !isOfInterestForCurrentUser && !collapsed);
 
             if (!isOfInterestForCurrentUser && !collapsed || readValue == <%=AdvancedMessengerHelper::READ%> || readValue == <%=AdvancedMessengerHelper::READ_BRIEFLY%>) {
                 renderExpandedCollapsed(readableEntityId, endpoint, currentNode, true, isInitialRender);
@@ -304,11 +322,22 @@
             parentDOMNode.addClass("advanced-messenger-bordered-panel");
 
             // ====== Set the placeholders that will contain dynamically render content (that changes without page refresh) ======
-            (parentDOMNode.children('.contextual').length == 0) && (parentDOMNode = parentDOMNode.children(':first')); 
-			parentDOMNode.children('.contextual').after("<div class='read-unread-indicators-at-right' style='float: right;'><span class='read_combobox_placeholder'></span><span id='others-notifications-tooltip-" + id + "' title=' ' style='cursor: pointer' class='users_initials_and_tooltip_placeholder'></span></div>");
-            
+            const readUnreadIndicatorsContent = "<span class='read_combobox_placeholder'></span><span id='others-notifications-tooltip-" + id + "' title=' ' style='cursor: pointer' class='users_initials_and_tooltip_placeholder'></span>";
             const expandCollapse = "<div class='expand-collapse-icon-placeholder'></div>";
-            var header = parentDOMNode.children(headerSelector);
+            var header;
+            const journalHeader = parentDOMNode.find('.journal-header').first();
+            if (journalHeader.length > 0) {
+                // Redmine 7 (issue notes and forum replies): <h4 class="journal-header"> with
+                // <span class="journal-info"> (avatar, author) and <span class="journal-meta"> (actions, #note), no .contextual.
+                // Not inside .journal-actions: Redmine replaces its content when a note is edited (journals/update.js.erb)
+                journalHeader.children('.journal-meta').prepend("<span class='read-unread-indicators-at-right'>" + readUnreadIndicatorsContent + "</span>");
+                header = journalHeader.children('.journal-info');
+            } else {
+                // Redmine 6 (and the forum topic in Redmine 7): a .contextual div with the actions, and a header (headerSelector)
+                (parentDOMNode.children('.contextual').length == 0) && (parentDOMNode = parentDOMNode.children(':first'));
+                parentDOMNode.children('.contextual').after("<div class='read-unread-indicators-at-right' style='float: right;'>" + readUnreadIndicatorsContent + "</div>");
+                header = parentDOMNode.children(headerSelector);
+            }
             var gravatar = header.find(".gravatar");
             gravatar.length == 0 ? header.prepend(expandCollapse): gravatar.after(expandCollapse);     
 

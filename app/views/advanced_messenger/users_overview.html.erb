@@ -3,7 +3,7 @@
 <% end %>
 
 <div class="contextual">
-  <%= link_to l(:label_back), {:controller => 'my', :action => 'page'}, {:class => 'icon icon-back'} %>
+  <%= link_to sprite_icon('angle-left', l(:label_back)), {:controller => 'my', :action => 'page'}, {:class => 'icon icon-back'} %>
 </div>
 
 <h2><%= l(:users_overview) %></h2>
@@ -20,8 +20,8 @@
           </tr>
         </table>
         <p class="buttons">
-          <%= link_to_function l(:button_apply), '$("#query_form").submit()', :class => 'icon icon-checked' %>
-          <%= link_to l(:button_clear), {:controller => 'advanced_messenger', :action => 'users_overview'}, :class => 'icon icon-reload' %>
+          <%= link_to_function sprite_icon('checked', l(:button_apply)), '$("#query_form").submit()', :class => 'icon icon-checked' %>
+          <%= link_to sprite_icon('reload', l(:button_clear)), {:controller => 'advanced_messenger', :action => 'users_overview'}, :class => 'icon icon-reload' %>
         </p>
       </div>
     </fieldset>
@@ -48,7 +48,7 @@
             </td>
             <td><%= format_time(user.last_activity) %></td>
             <td>
-              <%= link_to l(:view_notifications), 
+              <%= link_to sprite_icon('email', l(:view_notifications)), 
                           {controller: 'advanced_messenger', action: 'user_notifications', id: user.id}, 
                           {class: 'icon icon-notification'} %>
             </td>

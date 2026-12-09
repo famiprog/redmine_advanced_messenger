@@ -33,14 +33,24 @@ body.avatars-on div.journal {
   display: inline !important;
 }
 
-/* The expand / collapse toggle (see renderExpandCollapseButton) and the users tooltip trigger
-   (see renderReadIndicatorsForAllUsers) are empty <a class="icon icon-..."> elements.
-   Since Redmine 6, .icon is "display: inline-flex", so an empty element has height 0 and is invisible.
-   min-height has no effect on a plain inline element (Redmine 5), so this is safe for both. */
-.expand-collapse-icon-placeholder a.icon,
-.users_initials_and_tooltip_placeholder a.icon {
-  min-height: 16px;
+/* Expand / collapse toggle (see renderExpandCollapseButton): the PNG icons of Redmine 5 (shipped with the plugin,
+   Redmine 7 doesn't use them anymore), easier to tell apart than the SVG toggle-plus / toggle-minus */
+.expand-collapse-icon-placeholder a.icon-toggle-minus,
+.expand-collapse-icon-placeholder a.icon-toggle-plus {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
   vertical-align: middle;
+  background: url(../images/bullet_toggle_minus.png) no-repeat center;
+}
+.expand-collapse-icon-placeholder a.icon-toggle-plus {
+  background-image: url(../images/bullet_toggle_plus.png);
+}
+
+/* Redmine 7: read/unread combo and users initials inside the note header (.journal-meta), see setupPluginPlaceholders */
+.journal-meta .read-unread-indicators-at-right {
+  display: inline-flex;
+  align-items: center;
 }
 
 .fixed-issue-notifications-dialog {
@@ -59,8 +69,17 @@ body.avatars-on div.journal {
 .icon-unchecked-red { background-image: url(../images/unchecked_red.png) }
 .icon-delete-message { background-image: url(../images/delete-message.png) }
 .icon-down-left-arrow { background-image: url(../images/down_left_arrow.png) }
-.icon-test { background-image: url(../images/users.png) }
 .icon-chat { background-image: url(../images/chat.png) }
+
+/* Layout of the plugin's own PNG icons above. Redmine 6 did it for every .icon without SVG
+   (.icon:not(:has(svg))), Redmine 7 dropped that, so it is done here (same values, works on both).
+   min-height: the users tooltip trigger is an empty <a class="icon icon-chat"> (and .icon is inline-flex) */
+.icon-checked-green, .icon-unchecked-red, .icon-delete-message, .icon-down-left-arrow, .icon-chat {
+  background-position: 0% 50%;
+  background-repeat: no-repeat;
+  padding-left: 20px;
+  min-height: 16px;
+}
 
 .my-page-notifications { 
   margin-bottom: 15px; 

@@ -28,7 +28,8 @@ module AdvancedMessengerIssuesControllerPatch
               #     <div class="message-preview">
               #     </div>
               #   </div>
-              lambda {|journal_id| '(<div id="journal-' + journal_id + '-notes" class="wiki">)((?:.|\n)*?)(<\/div>)'},
+              # Redmine 7 renders <div id="journal-42-notes" class="wiki journal-note" data-quote-reply-target="content">
+              lambda {|journal_id| '(<div id="journal-' + journal_id + '-notes" class="wiki[^"]*"[^>]*>)((?:.|\n)*?)(<\/div>)'},
             
               # These regular expresions for journal_id = 800 catches:
               #   <div id="change-800" class="journal">
@@ -54,7 +55,8 @@ module AdvancedMessengerIssuesControllerPatch
               #       </div>
               #     </div>
               #   </div>
-              lambda {|journal_id| ['(<div id="change-' + journal_id + '"(?:(?!id="change)(?:.|\n))*?class="details)(")',
+              # Redmine 7: class="journal-details" instead of class="details"
+              lambda {|journal_id| ['(<div id="change-' + journal_id + '"(?:(?!id="change)(?:.|\n))*?class="(?:journal-)?details)(")',
                                     '(<div id="change-' + journal_id + '"(?:(?!id="change)(?:.|\n))*?class="thumbnails)(")']})
       end
     end    
