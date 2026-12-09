@@ -3,6 +3,7 @@
 ## 1.8.0
 
 Redmine 7.0 compatibility
+Requires Redmine >= 6.0 (Redmine 5.1 is no longer supported)
 
 ## 1.7.1
 
