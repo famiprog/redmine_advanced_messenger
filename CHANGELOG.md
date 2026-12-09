@@ -1,5 +1,9 @@
 ## Unreleased
 
+## 1.8.0
+
+Redmine 7.0 compatibility
+
 ## 1.7.1
 
 Redmine 6.0 API compatibility.
