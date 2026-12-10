@@ -8,7 +8,7 @@
    .wiki inside, not affected). The panel border color is set as inline style (read status), which would hide it.
    :has(.journal-header) => only the Redmine 7.0 markup. !important: needed to win over the inline style. */
 .journals .private-notes.advanced-messenger-bordered-panel:has(.journal-header) {
-    border-inline-start: 2px solid var(--oc-red-8) !important;
+    border-inline-start: 4px solid var(--oc-red-8) !important;
 }
 
 body.avatars-on div.journal {
