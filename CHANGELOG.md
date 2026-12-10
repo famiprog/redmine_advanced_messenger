@@ -1,5 +1,10 @@
 ## Unreleased
 
+## 1.8.1
+
+Fixed email notifications not sent for issue updates that change a custom field (NoMethodError format_value in Mailer)
+Redmine 7.0: the red left border of the private notes is no longer hidden by the panel border
+
 ## 1.8.0
 
 Redmine 7.0 compatibility

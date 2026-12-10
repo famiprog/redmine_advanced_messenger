@@ -7,6 +7,9 @@ module Patches
     # differently. The end result is that helpers() function is not available 
     # in the patch (and probably neither in mailer?)
     include IssuesHelper
+    # details_to_strings -> show_detail calls format_value (CustomFieldsHelper) for the changes of custom fields.
+    # Without it: NoMethodError "undefined method 'format_value' for an instance of Mailer" and the email is not sent.
+    include CustomFieldsHelper
 
     def self.included(base)
       base.send(:include, InstanceMethods)

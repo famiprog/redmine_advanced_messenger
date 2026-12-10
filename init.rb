@@ -5,7 +5,7 @@ Redmine::Plugin.register :redmine_advanced_messenger do
   name 'Redmine Advanced Messenger'
   author 'famiprog'
   description 'For detailed documentation see the link below.'
-  version '1.8.0'
+  version '1.8.1'
   # sprite_icon (SVG icons) is used => Redmine >= 6.0
   requires_redmine version_or_higher: '6.0.0'
   url 'https://github.com/famiprog/redmine-advanced-messenger'
