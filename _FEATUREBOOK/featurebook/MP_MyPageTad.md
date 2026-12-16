@@ -3,6 +3,7 @@ Go to [Featurebook > Index](FEATUREBOOK.md)
 
 ## TOC
 
+* [`@Scenario` `feature_LST_list()`](#feature_LST_list)
 * [`@Scenario` `feature_LD_lineDisplay()`](#feature_LD_lineDisplay)
 * [`@Scenario` `feature_DAT_display_as_table()`](#feature_DAT_display_as_table)
 * [`@Scenario` `feature_FU_filter_users()`](#feature_FU_filter_users)
@@ -10,6 +11,23 @@ Go to [Featurebook > Index](FEATUREBOOK.md)
 * [`@Scenario` `feature_DM_dev_mode()`](#feature_DM_dev_mode)
 
 ## Scenarios
+
+<a id="feature_LST_list"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `feature_LST_list()`<br />
+</td></tr>
+<tr><td>
+
+`My page` lists the issues and forum posts that have unread (or "read briefly") notes: number of such notes + title.
+Each entry links to the first unread note/message. Most recent on top.
+
+![myPage.png](../featurebook-img/MP_MyPageTad/feature_LST_list/myPage.png)
+
+See below for details re. the format of a line, display as table, filters etc.
+</td></tr>
+</table>
 
 <a id="feature_LD_lineDisplay"></a>
 <table>

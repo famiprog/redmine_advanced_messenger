@@ -1,6 +1,18 @@
 class MP_MyPageTad {
 
     /**
+     * `My page` lists the issues and forum posts that have unread (or "read briefly") notes: number of such notes + title.
+     * Each entry links to the first unread note/message. Most recent on top.
+     *
+     * @img myPage.png
+     *
+     * See below for details re. the format of a line, display as table, filters etc.
+     */
+    @Scenario
+    feature_LST_list() {
+    }
+
+    /**
      * @img image.png
      * 
      * Format, e.g.:

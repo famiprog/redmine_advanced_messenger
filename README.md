@@ -2,7 +2,7 @@
 
 ## Featurebook
 
-See [FEATUREBOOK.md](FEATUREBOOK.md) for detailed description and screenshots.
+See [FEATUREBOOK.md](_FEATUREBOOK/featurebook/FEATUREBOOK.md) for detailed description and screenshots.
 
 ## Install
 
