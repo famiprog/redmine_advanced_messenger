@@ -1,4 +1,4 @@
-class MyPageTad {
+class MP_MyPageTad {
 
     /**
      * @img image.png
@@ -44,7 +44,7 @@ class MyPageTad {
      * scenarios where: at t0 I see note 123. At t1, I don't see it any more. E.g. the permissions for the user are updated.
      */
     @Scenario
-    feature_lineDisplay() {
+    feature_LD_lineDisplay() {
     }
 
     /**
@@ -90,4 +90,39 @@ class MyPageTad {
     @Scenario
     feature_FU_filter_users() {
     }
+
+    /**
+     * There is a setting = `Max issues for initial display`. Default = 50. If there are more issues
+     * than this number, then there is a button at the bottom of them = `Show all`. On press: everything
+     * is loaded.
+     * 
+     * If the setting = nothing => always show all.
+     * 
+     * If filters are enabled, this pagination/limit is disabled. Otherwise it's a pitfall. People would 
+     * type and maybe forget that there is stuff hidden.
+     * 
+     * @img image1.png
+     * @img image2.png
+     */
+    @Scenario
+    feature_PAG_pagination() {
+    }
+
+    /**
+     * If user is admin, there is a checkbox `Dev mode`. On click, things appear underneath. Like for the filter; like an invisible
+     * drawer.
+     * 
+     * Actions:
+     * 
+     * ### Go to first and mark "Read"
+     * 
+     * Checkbox. W/ icon. When enabled, before the name of the issue, the same icon appears. On hover: tooltip like the name
+     * of the action.
+     * 
+     * On click, behaves like the "red" link. I.e. go to first unread. But additionally, it is also marked as read.
+     */
+    @Scenario
+    feature_DM_dev_mode() {
+    }
+
 }

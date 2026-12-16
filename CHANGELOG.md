@@ -1,5 +1,14 @@
 ## Unreleased
 
+## 1.9.0
+
+* [Featurebook](_FEATUREBOOK/featurebook/MP_MyPageTad.md#feature_PAG_pagination) -`(MP/PAG)` `feature_PAG_pagination`
+* [Featurebook](_FEATUREBOOK/featurebook/MP_MyPageTad.md#feature_DM_dev_mode) - `(MP/DM)` `feature_DM_dev_mode`
+* [Featurebook](_FEATUREBOOK/featurebook/BRP_BottomRightPanelTad.md#feature_SN_show_notifications) - `(BRP/SN)`, `feature_SN_show_notifications`
+* Fixed: the bottom right panel was too narrow when the Redmine sidebar is collapsed
+* Fixed: the orange link ("read briefly") of an issue was broken when the note was no longer visible
+* Fixed: big optimization. `My page` no longer loads the full history of each listed issue/topic. Loads the notifications via AJAX, rendering only the variant needed (table/lines, grouped by projects or not)
+
 ## 1.8.1
 
 Fixed email notifications not sent for issue updates that change a custom field (NoMethodError format_value in Mailer)

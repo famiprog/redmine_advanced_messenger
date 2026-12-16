@@ -3,18 +3,16 @@
     <%= javascript_tag do %>
         $("#my-page").before(
             "<div id='notifications-placeholder'>" +
-                '<%= escape_javascript(render(partial: "advanced_messenger/my_page_header", locals: { show_users_overview: true })) %>' +
+                '<%= escape_javascript(render(partial: "advanced_messenger/my_page_header", locals: { show_users_overview: true, show_dev_mode: true })) %>' +
             "</div>"
         );
     <%end%>
 
     <%= javascript_tag do %>
-        var notificationsContent = '<%= escape_javascript(generate_notifications_content(User.current, true)) %>';
+        $("#notifications-placeholder").append("<div id='ram-notifications-content'></div>");
 
-        $("#notifications-placeholder").append(notificationsContent);
-
-        // Apply initial visibility & sort based on localStorage
-        ramInitMyPageDisplay(<%= raw(ram_table_config_json) %>);
+        // Loads the notifications (AJAX), according to the options from localStorage
+        ramInitMyPageDisplay(<%= raw(ram_table_config_json) %>, {});
     <%end%>
 <%end%>
 
@@ -58,7 +56,11 @@
                 <a id="go-to-first-one" class="icon icon-down-left-arrow"><%=t(:notifications_dialog_go_to_first_one)%><br /></a>
                 <a id="mark-first-as-read" href="#" class="icon icon-checked-green"><%=t(:notifications_dialog_mark_first_as_read)%><br /></a>
                 <hr />
-                <a id="status-for-others-link" title=" " class='icon icon-chat' style="color:#169; cursor:pointer"><%=t(:notifications_dialog_status_for_others)%><br /></a>
+                <% if @issue.is_a?(Issue) %>
+                    <%# @see BottomRightPanelTad.feature_SN_show_notifications %>
+                    <a id="ram-show-notifications-link" href="#" class='icon icon-chat'><%=t(:notifications_dialog_show_notifications)%><br /></a>
+                <% end %>
+                <a id="status-for-others-link" title=" " class='icon' style="color:#169; cursor:pointer"><%= sprite_icon('group', t(:notifications_dialog_status_for_others)) %><br /></a>
                 <a id="mark-all-unread-ignored" class='icon icon-delete-message' data-remote='true' rel='nofollow' data-method='post' data-confirm='<%=t(:my_page_mark_all_as_ignored_confirmation)%>'><%=t(:my_page_mark_all_as_ignored)%></a>
                 <div id="other-users-status-list-content-holder" style="display:none"></div>
                 <%# 
@@ -71,9 +73,20 @@
         </div>
 
         <%= javascript_tag do%>
+            // Width = the one of the sidebar when expanded. When Redmine's sidebar is collapsed (`collapsedsidebar` on #main), its width is ~0,
+            // which would make the panel too narrow. So we measure it as if expanded (class removed/added back synchronously => no repaint/flicker).
+            function ramPanelWidth() {
+                const $main = $("#main");
+                const collapsed = $main.hasClass("collapsedsidebar");
+                if (collapsed) $main.removeClass("collapsedsidebar");
+                const width = $("#sidebar").width();
+                if (collapsed) $main.addClass("collapsedsidebar");
+                return width;
+            }
+
             let width;
             var dialog = $("#notifications_dialog").dialog( {
-                width: $("#sidebar").width(),
+                width: ramPanelWidth(),
                 minHeight: "auto",
                 resizable: false,
                 dialogClass: 'fixed-issue-notifications-dialog',
@@ -88,7 +101,7 @@
             });
 
             $(window).resize(function() {
-                $("#notifications_dialog").dialog( "option", "width", $("#sidebar").width());
+                $("#notifications_dialog").dialog( "option", "width", ramPanelWidth());
             });
 
             $("#notifications_dialog").parent().find(".ui-dialog-titlebar").css({
@@ -175,6 +188,30 @@
             }
 
             $("#mark-first-as-read").on("click", function(e) { e.preventDefault(); firstMarkAsRead(); });
+
+            <% if @issue.is_a?(Issue) %>
+                // Embeds on top of the page the notifications component from My page; only this issue & its subtasks. Loaded only on click.
+                // @see BottomRightPanelTad.feature_SN_show_notifications
+                $("#ram-show-notifications-link").on("click", function(e) {
+                    e.preventDefault();
+                    const $link = $(this);
+                    if ($("#ram-issue-notifications").length > 0) {
+                        $("#ram-issue-notifications").remove();
+                        $link.html('<%= escape_javascript(t(:notifications_dialog_show_notifications)) %><br />');
+                        return;
+                    }
+                    $("#content").prepend(
+                        "<div id='ram-issue-notifications' class='user-notifications-container'>" +
+                            '<%= escape_javascript(render(partial: "advanced_messenger/my_page_header", locals: { show_users_overview: false, show_dev_mode: true })) %>' +
+                            "<div id='ram-notifications-content'></div>" +
+                            "<hr />" +
+                        "</div>"
+                    );
+                    $link.html('<%= escape_javascript(t(:notifications_dialog_hide_notifications)) %><br />');
+                    ramInitMyPageDisplay(<%= raw(ram_table_config_json) %>, { issue_id: <%= @issue.id %> });
+                    $("#ram-issue-notifications")[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            <% end %>
 
             $(document).on("keydown", function(e) {
                 if (e.ctrlKey && e.altKey && e.key === '1') {

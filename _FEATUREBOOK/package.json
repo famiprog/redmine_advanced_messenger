@@ -1,0 +1,13 @@
+{
+  "name": "redmine_advanced_messenger",
+  "private": true,
+  "description": "Not a JS project (it's a Redmine plugin). Exists only for dev tooling: featurebook generation + husky pre-commit hook.",
+  "scripts": {
+    "generate-featurebook-ts": "generate-featurebook-ts src/rootTad.ts",
+    "prepare": "cd .. && husky _FEATUREBOOK/.husky"
+  },
+  "devDependencies": {
+    "@famiprog-foundation/featurebook": "^0.5.0",
+    "husky": "^9.1.7"
+  }
+}

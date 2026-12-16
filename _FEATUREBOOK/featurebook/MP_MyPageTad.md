@@ -1,23 +1,25 @@
-# Featurebook > MyPageTad.md
+# Featurebook > MP_MyPageTad.md
 Go to [Featurebook > Index](FEATUREBOOK.md)
 
 ## TOC
 
-* [`@Scenario` `feature_lineDisplay()`](#feature_lineDisplay)
+* [`@Scenario` `feature_LD_lineDisplay()`](#feature_LD_lineDisplay)
 * [`@Scenario` `feature_DAT_display_as_table()`](#feature_DAT_display_as_table)
 * [`@Scenario` `feature_FU_filter_users()`](#feature_FU_filter_users)
+* [`@Scenario` `feature_PAG_pagination()`](#feature_PAG_pagination)
+* [`@Scenario` `feature_DM_dev_mode()`](#feature_DM_dev_mode)
 
 ## Scenarios
 
-<a id="feature_lineDisplay"></a>
+<a id="feature_LD_lineDisplay"></a>
 <table>
 <tr><td> 
 
-`@Scenario` `feature_lineDisplay()`<br />
+`@Scenario` `feature_LD_lineDisplay()`<br />
 </td></tr>
 <tr><td>
 
-![image.png](../featurebook-img/MyPageTad/feature_lineDisplay/image.png)
+![image.png](../featurebook-img/MP_MyPageTad/feature_LD_lineDisplay/image.png)
 
 Format, e.g.:
 
@@ -69,7 +71,7 @@ scenarios where: at t0 I see note 123. At t1, I don't see it any more. E.g. the 
 </td></tr>
 <tr><td>
 
-![image.png](../featurebook-img/MyPageTad/feature_DAT_display_as_table/image.png)
+![image.png](../featurebook-img/MP_MyPageTad/feature_DAT_display_as_table/image.png)
 
 In the header, there is a checkbox `Display as table`. Default = true. It's state is saved in local storage,
 similar to other stuff in the header (e.g. `Group by projects`). This controls whether the display is done
@@ -105,12 +107,56 @@ The default sort is by `Last note at`, DESC.
 </td></tr>
 <tr><td>
 
-![image.png](../featurebook-img/MyPageTad/feature_FU_filter_users/image.png)
+![image.png](../featurebook-img/MP_MyPageTad/feature_FU_filter_users/image.png)
 
 The header shows a checkbox: `Filter users`. On click, a new line appears in the header:
 
 * Combobox: `Hide` / `Show only`
 * "the users w/ logins %like%:"
 * Textbox
+</td></tr>
+</table>
+
+<a id="feature_PAG_pagination"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `feature_PAG_pagination()`<br />
+</td></tr>
+<tr><td>
+
+There is a setting = `Max issues for initial display`. Default = 50. If there are more issues
+than this number, then there is a button at the bottom of them = `Show all`. On press: everything
+is loaded.
+
+If the setting = nothing => always show all.
+
+If filters are enabled, this pagination/limit is disabled. Otherwise it's a pitfall. People would 
+type and maybe forget that there is stuff hidden.
+
+![image1.png](../featurebook-img/MP_MyPageTad/feature_PAG_pagination/image1.png)
+![image2.png](../featurebook-img/MP_MyPageTad/feature_PAG_pagination/image2.png)
+</td></tr>
+</table>
+
+<a id="feature_DM_dev_mode"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `feature_DM_dev_mode()`<br />
+</td></tr>
+<tr><td>
+
+If user is admin, there is a checkbox `Dev mode`. On click, things appear underneath. Like for the filter; like an invisible
+drawer.
+
+Actions:
+
+### Go to first and mark "Read"
+
+Checkbox. W/ icon. When enabled, before the name of the issue, the same icon appears. On hover: tooltip like the name
+of the action.
+
+On click, behaves like the "red" link. I.e. go to first unread. But additionally, it is also marked as read.
 </td></tr>
 </table>

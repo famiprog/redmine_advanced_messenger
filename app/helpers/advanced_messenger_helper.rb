@@ -33,10 +33,17 @@ module AdvancedMessengerHelper
                 return entity.send(indexField) if value["read"] == READ_BRIEFLY && userId == User.current.id.to_s
             end
         end
+        # w/o this, the result of each_with_index (i.e. the array) would be returned
+        nil
+    end
+
+    # The first message (topic or reply) w/ read_status, for the current user. nil if none.
+    def getFirstMessage(topic, read_status)
+        Message.where("read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%").where("parent_id = :topic_id OR (parent_id IS NULL AND id = :topic_id)", topic_id: topic.id).order(:created_on).first
     end
 
     def getFirstMessageIdAndPageNumber(topic, read_status)
-        message = Message.where("read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%").where("parent_id = :topic_id OR (parent_id IS NULL AND id = :topic_id)", topic_id: topic.id).order(:created_on).first
+        message = getFirstMessage(topic, read_status)
         return [-1, -1] if message.nil?
         if message.parent_id.nil?
             page_number = -1
@@ -80,24 +87,20 @@ module AdvancedMessengerHelper
         return [first_unread_notification_index, unread_notifications_for_current_user, unread_notifications_for_others]
     end
 
-    def getNotificationsGroupByIssues(read_status, group_by_project = false)
-        notifications = Journal.where("notes != '' AND notes IS NOT NULL AND read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%").includes(:user).order("created_on desc")
-        getIssue = lambda { |entity| return entity.issue }
-        if group_by_project
-            return getNotificationsGroupByParentEntityAndProject(notifications, getIssue)
-        else
-            return getNotificationsGroupByParentEntity(notifications, getIssue)
-        end
+    # { issue_id => NotificationsStatus }, ordered by the last note (most recent first)
+    # scope_issue: only this issue and its subtasks (recursively). @see BottomRightPanelTad.feature_SN_show_notifications
+    def getNotificationsGroupByIssues(read_status, scope_issue = nil)
+        notifications = Journal.where("notes != '' AND notes IS NOT NULL AND read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%")
+            .includes(:user, :issue => [:project, :tracker, :status]).order("created_on desc")
+        notifications = notifications.where(journalized_type: 'Issue', journalized_id: scope_issue.self_and_descendants.select(:id)) if scope_issue
+        return getNotificationsGroupByParentEntity(notifications, lambda { |entity| entity.issue })
     end
 
-    def getNotificationsGroupByTopic(read_status, group_by_project = false)
-        getTopic = lambda { |entity| return entity.root }
-        notifications = Message.where("read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%").includes(:author).order("created_on desc")
-        if group_by_project
-            return getNotificationsGroupByParentEntityAndProject(notifications, getTopic)
-        else
-            return getNotificationsGroupByParentEntity(notifications, getTopic)
-        end
+    # { topic_id => NotificationsStatus }, ordered by the last message (most recent first)
+    def getNotificationsGroupByTopic(read_status)
+        notifications = Message.where("read_by_users ILIKE ?", "%\"#{User.current.id}\":{\"read\":#{read_status}%")
+            .includes(:author, :board => :project, :parent => { :board => :project }).order("created_on desc")
+        return getNotificationsGroupByParentEntity(notifications, lambda { |entity| entity.root })
     end
 
     def getNotificationsGroupByParentEntity(notifications, getParent) 
@@ -105,7 +108,6 @@ module AdvancedMessengerHelper
 
         notifications.each do |entity|
             parentEntity = getParent.call(entity)
-            # Determine if the entity is visible to the user
             if grouped_notifications[parentEntity.id] != nil
                 notification_status = grouped_notifications[parentEntity.id]
             else
@@ -121,39 +123,18 @@ module AdvancedMessengerHelper
         return grouped_notifications
     end
 
-    def getNotificationsGroupByParentEntityAndProject(notifications, getParent)
-      # Helper to get the project from an entity
-      get_project = lambda do |parentEntity|
-        if parentEntity.is_a?(Issue)
-          parentEntity.project
-        elsif parentEntity.is_a?(Message)
-          parentEntity.board.project
+    # In memory, from the result of getNotificationsGroupBy*(). Projects sorted alphabetically; within a project, the order is kept.
+    # => { project_id => { project:, notifications: { parent_id => NotificationsStatus } } }
+    def groupNotificationsByProject(grouped_notifications)
+        grouped = Hash.new { |h, k| h[k] = { project: nil, notifications: {} } }
+        grouped_notifications.each do |parent_id, notification_status|
+            parent = notification_status.parent
+            project = parent.is_a?(Issue) ? parent.project : parent.board&.project
+            project_id = project ? project.id : 'no_project'
+            grouped[project_id][:project] ||= project
+            grouped[project_id][:notifications][parent_id] = notification_status
         end
-      end
-
-      grouped = Hash.new { |h, k| h[k] = { project: nil, notifications: {} } }
-
-      notifications.each do |entity|
-        parentEntity = getParent.call(entity)
-        project = get_project.call(parentEntity)
-        project_id = project ? project.id : 'no_project'
-
-        grouped[project_id][:project] ||= project
-
-        notifications_hash = grouped[project_id][:notifications]
-        if notifications_hash[parentEntity.id].nil?
-            notifications_hash[parentEntity.id] = NotificationsStatus.new(0, nil, parentEntity)
-            # notifications are ordered desc, so the first one per parent is the most recent
-            notifications_hash[parentEntity.id].last_notification = entity
-        end
-        notifications_hash[parentEntity.id].count += 1
-        notifications_hash[parentEntity.id].add_author_of(entity)
-      end
-
-      # Sort projects alphabetically by name
-      grouped.sort_by do |_, data|
-        data[:project] ? data[:project].name.downcase : 'zzzz'
-      end.to_h
+        grouped.sort_by { |_, data| data[:project] ? data[:project].name.downcase : 'zzzz' }.to_h
     end
 
     def getNotificationsForCurrentUserCountByStatus(status)
@@ -248,7 +229,7 @@ module AdvancedMessengerHelper
         read_status == UNREAD ? AdvancedMessengerCommon::COLOR_UNREAD : AdvancedMessengerCommon::COLOR_READ_BRIEFLY
     end
 
-    def render_issue_notification_line(notification_status, user, read_status, unread_link, show_project:)
+    def render_issue_notification_line(notification_status, user, read_status, unread_link, show_project:, dev_mode: false)
         issue = notification_status.parent
         last_notification = notification_status.last_notification
         last_date = last_notification ? time_tag_without_link_to_activity(last_notification.created_on).html_safe : ""
@@ -258,6 +239,7 @@ module AdvancedMessengerHelper
 
         li  = "<li #{notification_authors_attr(notification_status)}>"
         li += "<a href='#{unread_link}' style='color: #{notification_count_color(read_status)};'>(#{notification_status.count})</a>"
+        li += " #{dev_go_mark_read_link(unread_link)}" if dev_mode
         li += " <a href='/advanced_messenger/#{issue.id}/-1/mark_not_visible_journals_as_ignored_and_redirect'>##{issue.id} #{issue.subject}</a>"
         li += " - <a href='/projects/#{issue.project.identifier}' style='color: #628DB6; font-weight: normal;'>#{issue.project.name}</a>" if show_project
         li += " <span style='color: #999; font-size: 0.9em;'>#{display_info}</span>"
@@ -265,7 +247,7 @@ module AdvancedMessengerHelper
         li
     end
 
-    def render_forum_notification_line(notification_status, user, read_status, unread_link, show_project:)
+    def render_forum_notification_line(notification_status, user, read_status, unread_link, show_project:, dev_mode: false)
         topic = notification_status.parent
         last_notification = notification_status.last_notification
         last_date = last_notification ? time_tag_without_link_to_activity(last_notification.created_on).html_safe : ""
@@ -275,6 +257,7 @@ module AdvancedMessengerHelper
 
         li  = "<li #{notification_authors_attr(notification_status)}>"
         li += "<a href='#{unread_link}' style='color: #{notification_count_color(read_status)};'>(#{notification_status.count})</a>"
+        li += " #{dev_go_mark_read_link(unread_link)}" if dev_mode
         li += " <a href='/advanced_messenger/#{topic.board.id}/#{topic.id}/-1/-1/mark_not_visible_messages_as_ignored_and_redirect'>##{topic.id} #{topic.subject}</a>"
         li += " - <a href='/projects/#{topic.board.project.identifier}' style='color: #628DB6; font-weight: normal;'>#{topic.board.project.name}</a>" if show_project
         li += " <span style='color: #999; font-size: 0.9em;'>#{display_info}</span>"
@@ -282,12 +265,18 @@ module AdvancedMessengerHelper
         li
     end
 
-    def render_notification_line(notification_status, user, read_status, unread_link, show_project:)
+    def render_notification_line(notification_status, user, read_status, unread_link, show_project:, dev_mode: false)
         if notification_status.parent.is_a?(Issue)
-            render_issue_notification_line(notification_status, user, read_status, unread_link, show_project: show_project)
+            render_issue_notification_line(notification_status, user, read_status, unread_link, show_project: show_project, dev_mode: dev_mode)
         else
-            render_forum_notification_line(notification_status, user, read_status, unread_link, show_project: show_project)
+            render_forum_notification_line(notification_status, user, read_status, unread_link, show_project: show_project, dev_mode: dev_mode)
         end
+    end
+
+    # Icon before the name of the issue/topic: like the red/orange link, but the target note/message is also marked as "Read".
+    # Always rendered (in dev mode); shown only if the action is enabled in the header (CSS, w/o reload). @see MyPageTad.feature_DM_dev_mode
+    def dev_go_mark_read_link(unread_link)
+        "<a href='#{unread_link}&mark_read=1' class='ram-dev-go-mark-read ram-dev-go-mark-read-icon' title='#{ERB::Util.h(t(:my_page_dev_go_to_first_mark_read))}'></a>"
     end
 
     # Logins of the authors of all the counted notes/messages (not only of the last one). @see MyPageTad.feature_FU_filter_users
@@ -333,7 +322,7 @@ module AdvancedMessengerHelper
     end
 
     # Returns { sort: { key => value }, cells: { key => html } } for a row of the notifications table.
-    def notification_table_row_data(notification_status, read_status, unread_link)
+    def notification_table_row_data(notification_status, read_status, unread_link, dev_mode: false)
         parent = notification_status.parent
         last_notification = notification_status.last_notification
         if parent.is_a?(Issue)
@@ -366,7 +355,7 @@ module AdvancedMessengerHelper
                 'unread' => "<a href='#{unread_link}' style='color: #{notification_count_color(read_status)}; font-weight: bold;'>(#{notification_status.count})</a>",
                 'id' => "<a href='#{title_link}'>#{parent.id}</a>",
                 'project' => "<a href='/projects/#{project.identifier}' style='color: #628DB6; font-weight: normal;'>#{ERB::Util.h(project.name)}</a>",
-                'subject' => "<a href='#{title_link}' style='font-weight: bold;'>#{ERB::Util.h(parent.subject)}</a>",
+                'subject' => "#{dev_mode ? dev_go_mark_read_link(unread_link) + ' ' : ''}<a href='#{title_link}' style='font-weight: bold;'>#{ERB::Util.h(parent.subject)}</a>",
                 'tracker' => ERB::Util.h(tracker),
                 'status' => ERB::Util.h(status),
                 'last_note_by' => last_user ? link_to_user(last_user, :class => 'notification-user-link') : "",
@@ -377,7 +366,7 @@ module AdvancedMessengerHelper
 
     # Standard Redmine table visuals. Rows carry `data-sort-<key>` attributes; sorting is done client side.
     # @see MyPageTad.feature_DAT_display_as_table
-    def render_notifications_table(notification_statuses, read_status, links)
+    def render_notifications_table(notification_statuses, read_status, links, dev_mode: false)
         columns = ram_table_columns
         s  = "<div class='autoscroll'><table class='list issues odd-even ram-notifications-table'>"
         s += "<thead><tr>"
@@ -386,7 +375,7 @@ module AdvancedMessengerHelper
         end
         s += "</tr></thead><tbody>"
         notification_statuses.each_with_index do |notification_status, index|
-            data = notification_table_row_data(notification_status, read_status, links[notification_status.parent])
+            data = notification_table_row_data(notification_status, read_status, links[notification_status.parent], dev_mode: dev_mode)
             attrs = data[:sort].map { |key, value| "data-sort-#{key.tr('_', '-')}='#{ERB::Util.h(value.to_s)}'" }.join(' ')
             s += "<tr class='#{index.even? ? 'odd' : 'even'}' #{attrs} #{notification_authors_attr(notification_status)}>"
             columns.each do |key, _label, css, _numeric|
@@ -398,56 +387,65 @@ module AdvancedMessengerHelper
         s
     end
 
-    def generate_notifications_content(user = User.current, for_javascript = false)
+    # Red/orange link: the target note/message is computed on click. @see MyPageTad.feature_LUL_lazy_unread_link
+    def issue_go_to_link(issue, go_to)
+        "/advanced_messenger/#{issue.id}/-1/mark_not_visible_journals_as_ignored_and_redirect?go_to=#{go_to}"
+    end
+
+    def topic_go_to_link(topic, go_to)
+        "/advanced_messenger/#{topic.board_id}/#{topic.id}/-1/-1/mark_not_visible_messages_as_ignored_and_redirect?go_to=#{go_to}"
+    end
+
+    # Renders only the variant needed (lines or table; flat or grouped by project). @see MyPageTad.feature_AJX_render_only_needed_variant
+    # Table (@see MyPageTad.feature_DAT_display_as_table) or legacy lines (@see MyPageTad.feature_lineDisplay)
+    def render_notifications_list(notification_statuses, user, read_status, links, as_table:, show_project:, dev_mode: false)
+        return render_notifications_table(notification_statuses, read_status, links, dev_mode: dev_mode) if as_table
+        ul_attrs = show_project ? "style='list-style-type: none; padding-inline-start: 15px; font-weight: bold;'" : "class='my-page-project-notifications'"
+        s = "<ul #{ul_attrs}>"
+        notification_statuses.each do |notification_status|
+            s += render_notification_line(notification_status, user, read_status, links[notification_status.parent], show_project: show_project, dev_mode: dev_mode)
+        end
+        s + "</ul>"
+    end
+
+    # Pagination: @see MyPageTad.feature_PAG_pagination
+    # scope_issue: only this issue and its subtasks; no forum sections. @see BottomRightPanelTad.feature_SN_show_notifications
+    # dev_mode: renders the icons of the dev mode actions. @see MyPageTad.feature_DM_dev_mode
+    def generate_notifications_content(user = User.current, for_javascript = false, as_table: true, group_by_projects: false, show_all: false, scope_issue: nil, dev_mode: false)
         # Temporarily switch to the target user for notification calculations
         original_user = User.current
         User.current = user
         
         issues_or_forum_data = [{
-            grouped_notifications: getNotificationsGroupByIssues(AdvancedMessengerHelper::UNREAD, false),
-            grouped_notifications_grouped: getNotificationsGroupByIssues(AdvancedMessengerHelper::UNREAD, true),
-            get_link: lambda {|issue|
-                s = getUnreadJournalsStatus(issue.visible_journals_with_index)
-                return "/advanced_messenger/#{issue.id}/#{s[3]}/mark_not_visible_journals_as_ignored_and_redirect"
-            },
+            grouped_notifications: getNotificationsGroupByIssues(AdvancedMessengerHelper::UNREAD, scope_issue),
+            get_link: lambda {|issue| issue_go_to_link(issue, "unread") },
             my_page_no_notifications_text: :my_page_all_issues_notifications_read,
             my_page_notifications_text: :my_page_issues_unread_notifications,
             mark_all_ignored_link: "ignore_all_unread_issues_notes",
             read_status: AdvancedMessengerHelper::UNREAD
         },
         {
-            grouped_notifications: getNotificationsGroupByIssues(AdvancedMessengerHelper::READ_BRIEFLY, false),
-            grouped_notifications_grouped: getNotificationsGroupByIssues(AdvancedMessengerHelper::READ_BRIEFLY, true),
-            get_link: lambda {|issue|
-                return "/advanced_messenger/#{issue.id}/#{getFirstReadBrieflyNotification(issue.visible_journals_with_index, "indice") || -1}/mark_not_visible_journals_as_ignored_and_redirect"
-            },
+            grouped_notifications: getNotificationsGroupByIssues(AdvancedMessengerHelper::READ_BRIEFLY, scope_issue),
+            get_link: lambda {|issue| issue_go_to_link(issue, "read_briefly") },
             my_page_no_notifications_text: :my_page_no_issue_notifications_read_briefly,
             my_page_notifications_text: :my_page_read_briefly_issue_notifications,
             read_status: AdvancedMessengerHelper::READ_BRIEFLY
-        },
-        {
-            grouped_notifications: getNotificationsGroupByTopic(AdvancedMessengerHelper::UNREAD, false),
-            grouped_notifications_grouped: getNotificationsGroupByTopic(AdvancedMessengerHelper::UNREAD, true),
-            get_link: lambda {|topic| 
-                message_id, page_number = getFirstMessageIdAndPageNumber(topic, AdvancedMessengerHelper::UNREAD)
-                return "/advanced_messenger/#{topic.board.id}/#{topic.id}/#{page_number}/#{message_id}/mark_not_visible_messages_as_ignored_and_redirect"
-            },
+        }]
+        issues_or_forum_data += [{
+            grouped_notifications: getNotificationsGroupByTopic(AdvancedMessengerHelper::UNREAD),
+            get_link: lambda {|topic| topic_go_to_link(topic, "unread") },
             my_page_no_notifications_text: :my_page_all_forum_notifications_read,
             my_page_notifications_text: :my_page_forum_unread_notifications,
             mark_all_ignored_link: "ignore_all_unread_forum_messages",
             read_status: AdvancedMessengerHelper::UNREAD
         },
         {
-            grouped_notifications: getNotificationsGroupByTopic(AdvancedMessengerHelper::READ_BRIEFLY, false),
-            grouped_notifications_grouped: getNotificationsGroupByTopic(AdvancedMessengerHelper::READ_BRIEFLY, true),
-            get_link: lambda {|topic| 
-                message_id, page_number = getFirstMessageIdAndPageNumber(topic, AdvancedMessengerHelper::READ_BRIEFLY)
-                return "/advanced_messenger/#{topic.board.id}/#{topic.id}/#{page_number}/#{message_id}/mark_not_visible_messages_as_ignored_and_redirect"
-            },
+            grouped_notifications: getNotificationsGroupByTopic(AdvancedMessengerHelper::READ_BRIEFLY),
+            get_link: lambda {|topic| topic_go_to_link(topic, "read_briefly") },
             my_page_no_notifications_text: :my_page_no_forum_notifications_read_briefly,
             my_page_notifications_text: :my_page_read_briefly_forum_notifications,
             read_status: AdvancedMessengerHelper::READ_BRIEFLY
-        }]
+        }] unless scope_issue
         
         content = ""
         
@@ -461,53 +459,32 @@ module AdvancedMessengerHelper
 
             total_count = issues_or_forum[:grouped_notifications].values.sum(&:count)
             read_status = issues_or_forum[:read_status]
-            # computing the link triggers queries; compute it once per parent, and share it between "lines" and "table" displays
+            # the most recent first => the first `limit` ones
+            limit = show_all ? nil : AdvancedMessengerSettings.max_issues_initial_display
+            all_notifications = issues_or_forum[:grouped_notifications]
+            shown_notifications = limit && all_notifications.size > limit ? all_notifications.first(limit).to_h : all_notifications
+            # computed once per parent (also for the "group by projects" display)
             links = Hash.new { |h, parent| h[parent] = issues_or_forum[:get_link].call(parent) }
 
             content += "<div class='my-page-notifications'>" unless for_javascript
             content += "<h3 class='my-page-notification-heading'>(#{total_count}) #{t(issues_or_forum[:my_page_notifications_text])}</h3>"
 
-            # Legacy display: lines (@see MyPageTad.feature_lineDisplay)
-            content += "<div class='ram-lines-display'>"
-            # Non-grouped display
-            content += "<div class='my-page-notifications non-grouped-display'>"
-            content += "<ul style='list-style-type: none; padding-inline-start: 15px; font-weight: bold;'>"
-            issues_or_forum[:grouped_notifications].each_value do |notification_status|
-                content += render_notification_line(notification_status, user, read_status, links[notification_status.parent], show_project: true)
-            end
-            content += "</ul>"
-            content += "</div>"
-            # Grouped display
-            content += "<div class='my-page-notifications grouped-display'>"
-            issues_or_forum[:grouped_notifications_grouped].each do |project_id, project_data|
-                next unless project_data[:project]
-                content += render_project_group_header(project_data)
-                content += "<ul class='my-page-project-notifications'>"
-                project_data[:notifications].each_value do |notification_status|
-                    content += render_notification_line(notification_status, user, read_status, links[notification_status.parent], show_project: false)
+            content += "<div class='my-page-notifications #{group_by_projects ? 'grouped-display' : 'non-grouped-display'}'>"
+            if group_by_projects
+                groupNotificationsByProject(shown_notifications).each do |project_id, project_data|
+                    next unless project_data[:project]
+                    content += render_project_group_header(project_data)
+                    content += render_notifications_list(project_data[:notifications].values, user, read_status, links, as_table: as_table, show_project: false, dev_mode: dev_mode)
+                    content += "</div>"
                 end
-                content += "</ul>"
-                content += "</div>"
+            else
+                content += render_notifications_list(shown_notifications.values, user, read_status, links, as_table: as_table, show_project: true, dev_mode: dev_mode)
             end
             content += "</div>"
-            content += "</div>"
-
-            # Table display (@see MyPageTad.feature_DAT_display_as_table)
-            content += "<div class='ram-table-display'>"
-            # Non-grouped display
-            content += "<div class='my-page-notifications non-grouped-display'>"
-            content += render_notifications_table(issues_or_forum[:grouped_notifications].values, read_status, links)
-            content += "</div>"
-            # Grouped display
-            content += "<div class='my-page-notifications grouped-display'>"
-            issues_or_forum[:grouped_notifications_grouped].each do |project_id, project_data|
-                next unless project_data[:project]
-                content += render_project_group_header(project_data)
-                content += render_notifications_table(project_data[:notifications].values, read_status, links)
-                content += "</div>"
+            if shown_notifications.size < all_notifications.size
+                content += "<p class='ram-show-all'>#{ERB::Util.h(t(:my_page_showing_x_of_y, shown: shown_notifications.size, total: all_notifications.size))} "
+                content += "<button type='button' class='ram-show-all-button'>#{ERB::Util.h(t(:my_page_show_all))}</button></p>"
             end
-            content += "</div>"
-            content += "</div>"
 
             content += "</div>" unless for_javascript
         end

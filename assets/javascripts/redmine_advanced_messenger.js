@@ -202,11 +202,19 @@ const RAM_LS_TABLE_SORT = 'ram_table_sort';
 const RAM_LS_FILTER_USERS = 'ram_filter_users';
 const RAM_LS_FILTER_USERS_MODE = 'ram_filter_users_mode';
 const RAM_LS_FILTER_USERS_TEXT = 'ram_filter_users_text';
+// @see _FEATUREBOOK/src/MyPageTad.ts: feature_DM_dev_mode()
+const RAM_LS_DEV_MODE = 'ram_dev_mode';
+const RAM_LS_DEV_GO_MARK_READ = 'ram_dev_go_mark_read';
 const RAM_DEFAULT_TABLE_SORT = [{ col: 'last_note_at', dir: 'desc' }];
 // Columns that default to DESC when a criteria is moved to them (more useful for counts and dates)
 const RAM_DESC_BY_DEFAULT = ['unread', 'last_note_at'];
 
 let ramTableConfig = null;
+// extra params for the notifications_content call, e.g. { user_id: 123 }
+let ramContentParams = {};
+let ramContentRequest = null;
+// "Show all" pressed => kept until the page is reloaded (e.g. also when toggling the display options). @see feature_PAG_pagination()
+let ramShowAll = false;
 
 function ramIsGroupByProjects() {
     return localStorage.getItem(RAM_LS_GROUP_BY_PROJECTS) === '1';
@@ -244,12 +252,60 @@ function ramApplyMyPageDisplay() {
     const asTable = ramIsDisplayAsTable();
     $('#group-by-projects-toggle').prop('checked', grouped);
     $('#display-as-table-toggle').prop('checked', asTable);
-    $('.grouped-display').toggle(grouped);
-    $('.non-grouped-display').toggle(!grouped);
-    $('.ram-table-display').toggle(asTable);
-    $('.ram-lines-display').toggle(!asTable);
     $('#ram-table-sort-bar').toggle(asTable);
     ramApplyUsersFilter();
+    ramApplyDevMode();
+}
+
+/**
+ * The drawer under `Dev mode` + the enabled actions. The icons are always in the HTML (for admins); a class on <body> shows them.
+ * An action is active only while `Dev mode` is checked (like `Filter users`).
+ * @see _FEATUREBOOK/src/MyPageTad.ts: feature_DM_dev_mode()
+ */
+function ramApplyDevMode() {
+    const devMode = localStorage.getItem(RAM_LS_DEV_MODE) === '1';
+    const goMarkRead = localStorage.getItem(RAM_LS_DEV_GO_MARK_READ) === '1';
+    $('#dev-mode-toggle').prop('checked', devMode);
+    $('#ram-dev-mode-bar').css('display', devMode ? 'flex' : 'none');
+    $('#ram-dev-go-mark-read-toggle').prop('checked', goMarkRead);
+    // no header w/ `Dev mode` (e.g. user not admin) => nothing active
+    $('body').toggleClass('ram-dev-go-mark-read-on', $('#dev-mode-toggle').length > 0 && devMode && goMarkRead);
+}
+
+// `Filter users` enabled => no limit; otherwise people would filter, and forget that there are hidden issues. @see feature_PAG_pagination()
+function ramIsShowAll() {
+    return ramShowAll || localStorage.getItem(RAM_LS_FILTER_USERS) === '1';
+}
+
+/**
+ * The server renders only the variant needed (table or lines; flat or grouped by projects).
+ * @see _FEATUREBOOK/src/MyPageTad.ts: feature_AJX_render_only_needed_variant()
+ */
+function ramLoadNotificationsContent() {
+    const params = Object.assign({
+        as_table: ramIsDisplayAsTable() ? '1' : '0',
+        group_by_projects: ramIsGroupByProjects() ? '1' : '0',
+        show_all: ramIsShowAll() ? '1' : '0',
+    }, ramContentParams);
+    // e.g. 2 quick toggles => only the latest response counts
+    if (ramContentRequest) ramContentRequest.abort();
+    ramContentRequest = $.ajax({
+        url: '/advanced_messenger/notifications_content',
+        data: params,
+        dataType: 'html',
+        success: function (html) {
+            $('#ram-notifications-content').html(html);
+            ramApplyMyPageDisplay();
+            ramApplyTableSort();
+        },
+        error: function (xhr, status) {
+            if (status === 'abort') return;
+            $('#ram-notifications-content').text('Error while loading the notifications (' + xhr.status + ').');
+        },
+        complete: function (xhr) {
+            if (ramContentRequest === xhr) ramContentRequest = null;
+        }
+    });
 }
 
 // @see _FEATUREBOOK/src/MyPageTad.ts: feature_FU_filter_users()
@@ -351,13 +407,15 @@ function ramApplyTableSort() {
 }
 
 /**
- * Called once per page (My page and "Notifications for user"), after the header and the content are in the DOM.
+ * Called once per page (My page and "Notifications for user"), after the header and `#ram-notifications-content` are in the DOM.
  * @param config cf. ram_table_config_json() in advanced_messenger_helper.rb
+ * @param contentParams extra params for the notifications_content call, e.g. { user_id: 123 }
  */
-function ramInitMyPageDisplay(config) {
+function ramInitMyPageDisplay(config, contentParams) {
     ramTableConfig = config;
+    ramContentParams = contentParams || {};
     ramApplyMyPageDisplay();
-    ramApplyTableSort();
+    ramLoadNotificationsContent();
 
     if (ramInitMyPageDisplay.listenersRegistered) return;
     ramInitMyPageDisplay.listenersRegistered = true;
@@ -365,10 +423,21 @@ function ramInitMyPageDisplay(config) {
     $(document).on('change', '#group-by-projects-toggle', function () {
         localStorage.setItem(RAM_LS_GROUP_BY_PROJECTS, this.checked ? '1' : '0');
         ramApplyMyPageDisplay();
+        ramLoadNotificationsContent();
     });
     $(document).on('change', '#filter-users-toggle', function () {
+        const showAllBefore = ramIsShowAll();
         localStorage.setItem(RAM_LS_FILTER_USERS, this.checked ? '1' : '0');
         ramApplyUsersFilter();
+        if (ramIsShowAll() !== showAllBefore) ramLoadNotificationsContent();
+    });
+    $(document).on('change', '#dev-mode-toggle', function () {
+        localStorage.setItem(RAM_LS_DEV_MODE, this.checked ? '1' : '0');
+        ramApplyDevMode();
+    });
+    $(document).on('change', '#ram-dev-go-mark-read-toggle', function () {
+        localStorage.setItem(RAM_LS_DEV_GO_MARK_READ, this.checked ? '1' : '0');
+        ramApplyDevMode();
     });
     $(document).on('change', '#ram-filter-users-mode', function () {
         localStorage.setItem(RAM_LS_FILTER_USERS_MODE, $(this).val());
@@ -381,6 +450,7 @@ function ramInitMyPageDisplay(config) {
     $(document).on('change', '#display-as-table-toggle', function () {
         localStorage.setItem(RAM_LS_DISPLAY_AS_TABLE, this.checked ? '1' : '0');
         ramApplyMyPageDisplay();
+        ramLoadNotificationsContent();
     });
     // Click on column header: adjusts the latest criteria. Same column => toggle ASC/DESC; otherwise move the criteria to this column.
     $(document).on('click', 'table.ram-notifications-table th.ram-sortable', function () {
@@ -397,6 +467,11 @@ function ramInitMyPageDisplay(config) {
             last.dir = RAM_DESC_BY_DEFAULT.includes(col) ? 'desc' : 'asc';
         }
         ramSetTableSort(sort);
+    });
+    $(document).on('click', '.ram-show-all-button', function () {
+        ramShowAll = true;
+        $('.ram-show-all-button').prop('disabled', true);
+        ramLoadNotificationsContent();
     });
     $(document).on('click', '#ram-table-sort-add', function (e) {
         e.preventDefault();

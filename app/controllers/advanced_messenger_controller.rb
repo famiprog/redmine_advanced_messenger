@@ -200,34 +200,74 @@ class AdvancedMessengerController < ApplicationController
 
   def mark_not_visible_journals_as_ignored_and_redirect
     unread_journals_for_issue = Journal.where("notes != '' AND notes IS NOT NULL AND journalized_id = ? AND read_by_users ILIKE ?", params[:issue_id], '%"' + User.current.id.to_s + "\":{\"read\":#{AdvancedMessengerHelper::UNREAD}%");
+    mark_not_visible_entities_as_ignored(unread_journals_for_issue, method(:is_journal_visible))
     note_id = params[:note_id].to_s
-    redirect_url = note_id == "-1" ? "/issues/#{params[:issue_id]}" : "/issues/#{params[:issue_id]}#note-#{note_id}"
-    mark_not_visible_entities_as_ignored_and_redirect(
-      unread_journals_for_issue, 
-      method(:is_journal_visible), 
-      redirect_url
-    )
+    if go_to_read_status
+      journal = first_journal_for_go_to(params[:issue_id], go_to_read_status)
+      note_id = journal ? journal.indice.to_s : "-1"
+      mark_as_read(Journal.find_by(id: journal.id)) if journal && mark_read?
+    end
+    redirect_to(note_id == "-1" ? "/issues/#{params[:issue_id]}" : "/issues/#{params[:issue_id]}#note-#{note_id}")
   end
 
   def mark_not_visible_messages_as_ignored_and_redirect
     unread_messages_for_topic = Message.where("(id = ? OR parent_id = ?) AND read_by_users ILIKE ?", params[:topic_id], params[:topic_id], '%"' + User.current.id.to_s + "\":{\"read\":#{AdvancedMessengerHelper::UNREAD}%");
+    mark_not_visible_entities_as_ignored(unread_messages_for_topic, method(:is_message_visible))
     message_id = params[:unread_message_id].to_s
-    redirect_url = message_id == "-1" ? "/boards/#{params[:board_id]}/topics/#{params[:topic_id]}" : "/boards/#{params[:board_id]}/topics/#{params[:topic_id]}?page=#{params[:page_number]}#message-#{message_id}"
-    mark_not_visible_entities_as_ignored_and_redirect(
-      unread_messages_for_topic, 
-      method(:is_message_visible), 
-      redirect_url
-    )
+    page_number = params[:page_number].to_s
+    if go_to_read_status
+      topic = Message.find_by(id: params[:topic_id], parent_id: nil)
+      topic_visible = topic && is_message_visible(topic)
+      message_id, page_number = topic_visible ? getFirstMessageIdAndPageNumber(topic, go_to_read_status) : [-1, -1]
+      message_id = message_id.to_s
+      mark_as_read(getFirstMessage(topic, go_to_read_status)) if topic_visible && mark_read?
+    end
+    redirect_to(message_id == "-1" ? "/boards/#{params[:board_id]}/topics/#{params[:topic_id]}" : "/boards/#{params[:board_id]}/topics/#{params[:topic_id]}?page=#{page_number}#message-#{message_id}")
   end
 
   # private helper method
-  def mark_not_visible_entities_as_ignored_and_redirect(entities, is_visible, redirect_url)
+  def mark_not_visible_entities_as_ignored(entities, is_visible)
     entities.each do |entity|
       if !is_visible.call(entity)
         change_read_status(entity, IGNORED)
       end
     end
-    redirect_to redirect_url
+  end
+
+  # private helper method
+  # `?go_to=unread|read_briefly` => the target of the red/orange link is computed now, on click. @see MyPageTad.feature_LUL_lazy_unread_link
+  def go_to_read_status
+    case params[:go_to]
+    when "unread" then UNREAD
+    when "read_briefly" then READ_BRIEFLY
+    end
+  end
+
+  # private helper method
+  # The first visible journal w/ read_status (from visible_journals_with_index, i.e. w/ `indice`). nil if none.
+  # Redmine anchors (#note-N) use the position in the visible history (indice), not the journal PK.
+  def first_journal_for_go_to(issue_id, read_status)
+    issue = Issue.find_by(id: issue_id)
+    return nil unless issue && issue.visible?
+    journals = issue.visible_journals_with_index
+    journal_id = read_status == UNREAD ? getUnreadJournalsStatus(journals)[0] : getFirstReadBrieflyNotification(journals, "id")
+    journals.find { |j| j.id.to_s == journal_id.to_s }
+  end
+
+  # private helper method
+  # `&mark_read=1` => the target of the go to is also marked as "Read". @see MyPageTad.feature_DM_dev_mode
+  def mark_read?
+    params[:mark_read] == "1"
+  end
+
+  # private helper method
+  # entity can be both journal or forum message
+  def mark_as_read(entity)
+    return if entity.nil? || entity.read_by_users.nil?
+    read_by_users = JSON.parse(entity.read_by_users)
+    set_current_user_new_read_collapsed_value(read_by_users, READ.to_s)
+    entity.read_by_users = read_by_users.to_json
+    entity.save
   end
 
   # private helper method
@@ -280,6 +320,40 @@ class AdvancedMessengerController < ApplicationController
     respond_to do |format|
       format.html
     end
+  end
+
+  # HTML of the notifications, for My page or "Notifications for user" (if `user_id`). Only the variant needed is rendered.
+  # @see MyPageTad.feature_AJX_render_only_needed_variant
+  def notifications_content
+    if !User.current.logged?
+      Rails.logger.error("No logged in user")
+      render_403
+      return
+    end
+
+    user = params[:user_id].present? ? User.find_by(id: params[:user_id]) : User.current
+    if user.nil?
+      render_404
+      return
+    end
+
+    # `issue_id` => only this issue and its subtasks. @see BottomRightPanelTad.feature_SN_show_notifications
+    scope_issue = nil
+    if params[:issue_id].present?
+      scope_issue = Issue.find_by(id: params[:issue_id])
+      if scope_issue.nil? || !scope_issue.visible?
+        render_404
+        return
+      end
+    end
+
+    content = helpers.generate_notifications_content(user, params[:user_id].blank?,
+                                                     as_table: params[:as_table] != "0",
+                                                     group_by_projects: params[:group_by_projects] == "1",
+                                                     show_all: params[:show_all] == "1",
+                                                     scope_issue: scope_issue,
+                                                     dev_mode: params[:user_id].blank? && User.current.admin?)
+    render html: content, layout: false
   end
 end
 

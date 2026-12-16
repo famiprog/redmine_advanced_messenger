@@ -11,10 +11,10 @@
 <div class="user-notifications-container">
   <%= render partial: "advanced_messenger/my_page_header", locals: { show_users_overview: false } %>
 
-  <%= generate_notifications_content(@user, false).html_safe %>
+  <div id="ram-notifications-content"></div>
 </div>
 
 <%= javascript_tag do %>
-  // Apply initial visibility & sort based on localStorage
-  ramInitMyPageDisplay(<%= raw(ram_table_config_json) %>);
+  // Loads the notifications (AJAX), according to the options from localStorage
+  ramInitMyPageDisplay(<%= raw(ram_table_config_json) %>, { user_id: <%= @user.id %> });
 <%end%>

@@ -1,4 +1,6 @@
 <%# Header for "My page" and "Notifications for user". Inputs are synced from local storage by ramInitMyPageDisplay(). %>
+<%# `Dev mode`: only for admins, and only when the notifications are the ones of the current user. @see MyPageTad.feature_DM_dev_mode %>
+<% show_dev_mode = local_assigns[:show_dev_mode] && User.current.admin? %>
 <div class="my-page-header">
   <div style="display: flex; align-items: center; justify-content: space-between;">
     <div style="display: flex; align-items: center; gap: 20px;">
@@ -14,6 +16,12 @@
         <input type="checkbox" id="filter-users-toggle" style="margin-right: 8px;">
         <span style="font-weight: bold; color: #2A5685;"><%= t(:my_page_filter_users) %></span>
       </label>
+      <% if show_dev_mode %>
+        <label style="cursor: pointer; display: flex; align-items: center;">
+          <input type="checkbox" id="dev-mode-toggle" style="margin-right: 8px;">
+          <span style="font-weight: bold; color: #2A5685;"><%= t(:my_page_dev_mode) %></span>
+        </label>
+      <% end %>
     </div>
     <% if show_users_overview %>
       <div>
@@ -29,5 +37,15 @@
     <span><%= t(:my_page_filter_users_logins_like) %></span>
     <input type="text" id="ram-filter-users-text" size="30">
   </div>
+  <% if show_dev_mode %>
+    <%# @see MyPageTad.feature_DM_dev_mode %>
+    <div id="ram-dev-mode-bar" style="margin-top: 8px; display: none; align-items: center; gap: 20px;">
+      <label style="cursor: pointer; display: flex; align-items: center;">
+        <input type="checkbox" id="ram-dev-go-mark-read-toggle" style="margin-right: 8px;">
+        <span class="ram-dev-go-mark-read-icon" style="margin-right: 4px;"></span>
+        <span><%= t(:my_page_dev_go_to_first_mark_read) %></span>
+      </label>
+    </div>
+  <% end %>
   <div id="ram-table-sort-bar" style="margin-top: 8px; display: none;"></div>
 </div>

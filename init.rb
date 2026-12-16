@@ -5,7 +5,7 @@ Redmine::Plugin.register :redmine_advanced_messenger do
   name 'Redmine Advanced Messenger'
   author 'famiprog'
   description 'For detailed documentation see the link below.'
-  version '1.8.1'
+  version '1.9.0'
   # sprite_icon (SVG icons) is used => Redmine >= 6.0
   requires_redmine version_or_higher: '6.0.0'
   url 'https://github.com/famiprog/redmine-advanced-messenger'
@@ -17,6 +17,7 @@ Redmine::Plugin.register :redmine_advanced_messenger do
                         :show_unread_notifications => '1', 
                         :disable_fix_for_scroll_to_anchor => '0',
                         :unread_notifications_update_interval => 60,
+                        :max_issues_initial_display => 50,
                         :notifications_mail_option => 'teaser',
                         :user_excepted_from_the_teaser_process_option => [],
                         :roles_not_sent_email => [] }, 

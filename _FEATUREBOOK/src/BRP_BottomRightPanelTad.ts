@@ -1,4 +1,4 @@
-class BottomRightPanelTad {
+class BRP_BottomRightPanelTad {
 
     /**
      * @img image.png
@@ -6,7 +6,7 @@ class BottomRightPanelTad {
      * `First unread: Go to (CTRL+ALT+1)`. Link to the first unread note.
      */
     @Scenario
-    feature_firstGoTo() {
+    feature_FGT_firstGoTo() {
     }
 
     /**
@@ -21,7 +21,18 @@ class BottomRightPanelTad {
      * And then start the communication w/ the server (which involves a small spinner and some latency). I.e. don't wait for server response to update the screen.
      */
     @Scenario
-    feature_firstMarkRead() {
+    feature_FMR_firstMarkRead() {
+    }
+
+    /**
+     * In the "actions" area, we have `Show notifications (this & children)`. This embeds on top of the page
+     * the component originally available only in `My page`. But we filter: we show only current issue and children.
+     * 
+     * @img image1.png
+     * @img image2.png
+     */
+    @Scenario
+    feature_SN_show_notifications() {
     }
 
 }

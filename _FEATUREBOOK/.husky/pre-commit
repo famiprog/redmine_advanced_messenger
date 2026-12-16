@@ -1,0 +1,3 @@
+cd _FEATUREBOOK
+yarn generate-featurebook-ts
+git add featurebook

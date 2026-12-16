@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 30,
+            "command": "npm i --prefix \"$HOME/.for-claude-crispico-scripts\" --fetch-timeout=3000 --fetch-retries=0 @crispico/scripts@latest >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.for-claude-crispico-scripts/node_modules/.bin/scripts\" claude-prompt-hook"
+          }
+        ]
+      }
+    ]
+  }
+}

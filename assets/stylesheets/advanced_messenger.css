@@ -283,3 +283,20 @@ table.ram-notifications-table td.ram-unread,
 table.ram-notifications-table td.ram-last-note-at {
   white-space: nowrap;
 }
+
+/* My page: dev mode; @see _FEATUREBOOK/src/MyPageTad.ts: feature_DM_dev_mode() */
+.ram-dev-go-mark-read-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  background: url(../images/checked_green.png) no-repeat center;
+}
+
+a.ram-dev-go-mark-read {
+  display: none;
+}
+
+body.ram-dev-go-mark-read-on a.ram-dev-go-mark-read {
+  display: inline-block;
+}

@@ -9,6 +9,11 @@
     <em class="info"><%= l(:unread_notifications_update_interval_note) %></em>
 </p>
 <p>
+    <label for="settings_max_issues_initial_display"><%= l(:max_issues_initial_display) %></label>
+    <%= number_field_tag "settings[max_issues_initial_display]", AdvancedMessengerSettings.max_issues_initial_display, :min => 1, :size => 60 %>
+    <em class="info"><%= l(:max_issues_initial_display_note) %></em>
+</p>
+<p>
     <label for="settings_disable_fix_for_scroll_to_anchor"><%= l(:disable_fix_for_scroll_to_anchor) %></label>
     <%= hidden_field_tag 'settings[disable_fix_for_scroll_to_anchor]', 0, :id => nil %>
     <%= check_box_tag 'settings[disable_fix_for_scroll_to_anchor]', 1, Setting.plugin_redmine_advanced_messenger[:disable_fix_for_scroll_to_anchor] == '1' %>
