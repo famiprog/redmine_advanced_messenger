@@ -1,5 +1,19 @@
 ## Unreleased
 
+## 1.10.0
+
+* [Featurebook PWA_PwaTad](_FEATUREBOOK/featurebook/PWA_PwaTad.md#feature_LNK_links_kiosk)
+  * (PWA) The service worker updates are applied right away after a deploy (`skipWaiting()` + `clients.claim()`), w/o needing to close all the PWA windows / `My page` tabs
+  * (PWA/LNK) feature_LNK_links_kiosk
+  * Fixed: some links (e.g. clicks on an icon inside a link, `href="#"` toggles, ajax links, forms) were not handled correctly in kiosk mode
+* [Featurebook ST_StatusesTad](_FEATUREBOOK/featurebook/ST_StatusesTad.md#feature_RBC_read_but_collapsed)
+  * (ST/RBC) feature_RBC_read_but_collapsed
+  * Fixed: collapsing a note left visible the text after a code block
+* [Featurebook MP_MyPageTad](_FEATUREBOOK/featurebook/MP_MyPageTad.md#feature_FU_filter_users)
+  * (MP/FU) feature_FU_filter_users
+  * Changed: `Hide` now hides an issue only if ALL its notifications match (e.g. `bot`: only-bot issues are hidden, a mix bot/human remains visible)
+* (BRP/SN) Fixed: Redmine's sticky header didn't disappear any more if "show notifications"
+
 ## 1.9.0
 
 * [Featurebook](_FEATUREBOOK/featurebook/MP_MyPageTad.md#feature_PAG_pagination) -`(MP/PAG)` `feature_PAG_pagination`

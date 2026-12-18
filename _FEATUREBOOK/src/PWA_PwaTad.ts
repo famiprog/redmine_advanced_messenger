@@ -27,18 +27,18 @@ class PWA_PwaTad {
     }
 
     /**
-     * In the installed app, links are opened in the OS browser. The app itself always shows `My page`.
+     * The app is considered in "kiosK" mode. Links are opened in the OS browser. The app itself always shows `My page`.
      *
      * <details>
      * <summary>Technical note (click to expand)</summary>
      *
-     * * Opening in the browser: as there isn't native functionality to support this use case, we use the hack: on click: we modify all the links from the DOM by adding `target="_blank"`.
+     * * Opening in the browser: as there isn't native functionality to support this use case, we use the hack: we intercept navigation events. We "prevent default" and direct the link to new window.
      * * Always `My page`: for most cases, we should be covered by the above. And there is also a timer that periodically checks that we are still on `My page`. And if not => redirect.
      *
      * </details>
      */
     @Scenario
-    feature_LNK_links() {
+    feature_LNK_links_kiosk() {
     }
 
     /**

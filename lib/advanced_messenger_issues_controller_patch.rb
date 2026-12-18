@@ -16,11 +16,11 @@ module AdvancedMessengerIssuesControllerPatch
               @journals, 
               lambda {|journal| truncate_message(journal.notes)}, 
               lambda {|journal| journal.notes.nil?},
-              # This regular expresion catches:
+              # This regular expresion catches the opening tag of:
               #   <div id="journal-42-notes" class="wiki">
               #     <p>my note content</p>
               #   </div> 
-              # and creates capture groups, in order to replace and obtain:
+              # its closing tag is found by counting the nested divs (see find_matching_closing_div), in order to obtain:
               #   <div id="journal-42-notes" class="wiki">
               #     <div class="message-content">
               #       <p>my note content</p>
@@ -29,7 +29,7 @@ module AdvancedMessengerIssuesControllerPatch
               #     </div>
               #   </div>
               # Redmine 7 renders <div id="journal-42-notes" class="wiki journal-note" data-quote-reply-target="content">
-              lambda {|journal_id| '(<div id="journal-' + journal_id + '-notes" class="wiki[^"]*"[^>]*>)((?:.|\n)*?)(<\/div>)'},
+              lambda {|journal_id| '(<div id="journal-' + journal_id + '-notes" class="wiki[^"]*"[^>]*>)'},
             
               # These regular expresions for journal_id = 800 catches:
               #   <div id="change-800" class="journal">

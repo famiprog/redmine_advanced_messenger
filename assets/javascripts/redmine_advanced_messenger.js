@@ -30,13 +30,8 @@ function registerPWAServiceWorker() {
         });
     }
 
-    window.onclick = ((e) => {
-        // open all links in a new browser window except the PWA start url 
-        if (e.target.localName == 'a' && !e.target.href.endsWith(PWA_START_URL)) {
-            e.preventDefault();
-            window.open(e.target.href);
-        }
-    })
+    // kiosk mode: links etc. open in the OS browser, the app stays on My page. @see pwa_kiosk.js
+    pwaKioskInstall(window);
 
     /**
      * Receive a message from the service worker when the button 'markAndSubmitAnswer' is clicked with the notification data. 
@@ -109,7 +104,7 @@ function refreshPWA(badgeValue, unreadNotifications, notificationActions, readBr
         return;
     }
     // needs to refresh and redirect to PWA start url if somehow the user succeeded to navigate to another url
-    if (!window.location.href.endsWith(PWA_START_URL)) {
+    if (!pwaKioskIsStartPage(window.location.href, window.location.origin)) {
         window.location.href = PWA_START_URL;
         return;
     }
@@ -194,7 +189,7 @@ function showNotification(title, body, data, actions = []) {
         });
 }
 // ============= My page: display (group by projects / display as table) & table sort =============
-// @see _FEATUREBOOK/src/MyPageTad.ts: feature_DAT_display_as_table()
+// @see _FEATUREBOOK/src/MP_MyPageTad.ts: feature_DAT_display_as_table()
 
 const RAM_LS_GROUP_BY_PROJECTS = 'ram_group_by_projects';
 const RAM_LS_DISPLAY_AS_TABLE = 'ram_display_as_table';
@@ -202,7 +197,7 @@ const RAM_LS_TABLE_SORT = 'ram_table_sort';
 const RAM_LS_FILTER_USERS = 'ram_filter_users';
 const RAM_LS_FILTER_USERS_MODE = 'ram_filter_users_mode';
 const RAM_LS_FILTER_USERS_TEXT = 'ram_filter_users_text';
-// @see _FEATUREBOOK/src/MyPageTad.ts: feature_DM_dev_mode()
+// @see _FEATUREBOOK/src/MP_MyPageTad.ts: feature_DM_dev_mode()
 const RAM_LS_DEV_MODE = 'ram_dev_mode';
 const RAM_LS_DEV_GO_MARK_READ = 'ram_dev_go_mark_read';
 const RAM_DEFAULT_TABLE_SORT = [{ col: 'last_note_at', dir: 'desc' }];
@@ -260,7 +255,7 @@ function ramApplyMyPageDisplay() {
 /**
  * The drawer under `Dev mode` + the enabled actions. The icons are always in the HTML (for admins); a class on <body> shows them.
  * An action is active only while `Dev mode` is checked (like `Filter users`).
- * @see _FEATUREBOOK/src/MyPageTad.ts: feature_DM_dev_mode()
+ * @see _FEATUREBOOK/src/MP_MyPageTad.ts: feature_DM_dev_mode()
  */
 function ramApplyDevMode() {
     const devMode = localStorage.getItem(RAM_LS_DEV_MODE) === '1';
@@ -279,7 +274,7 @@ function ramIsShowAll() {
 
 /**
  * The server renders only the variant needed (table or lines; flat or grouped by projects).
- * @see _FEATUREBOOK/src/MyPageTad.ts: feature_AJX_render_only_needed_variant()
+ * @see _FEATUREBOOK/src/MP_MyPageTad.ts: feature_AJX_render_only_needed_variant()
  */
 function ramLoadNotificationsContent() {
     const params = Object.assign({
@@ -308,9 +303,22 @@ function ramLoadNotificationsContent() {
     });
 }
 
-// @see _FEATUREBOOK/src/MyPageTad.ts: feature_FU_filter_users()
-// Rows/lines carry `data-authors` = logins of the authors of ALL the counted notes (not only of the last one).
-// The text may contain several patterns, separated by spaces or commas; a login matches if it contains (case insensitive) any of them.
+// @see _FEATUREBOOK/src/MP_MyPageTad.ts: feature_FU_filter_users()
+// `authors` = logins of the authors of ALL the counted notes (not only of the last one), comma separated (i.e. `data-authors`).
+// `text` may contain several patterns, separated by spaces or commas; a login matches if it contains (case insensitive) any of them.
+// - `hide`: hidden if ALL the logins match (e.g. `bot` hides the reminders; a mix bot/human remains visible)
+// - `show_only`: visible if AT LEAST ONE login matches
+// No patterns => visible. No logins => visible (nothing to match against).
+function ramUsersFilterIsVisible(mode, text, authors) {
+    const patterns = (text || '').toLowerCase().split(/[\s,]+/).filter(p => p.length > 0);
+    if (patterns.length === 0) return true;
+    const logins = (authors || '').toLowerCase().split(',').map(l => l.trim()).filter(l => l.length > 0);
+    if (logins.length === 0) return true;
+    const matches = login => patterns.some(p => login.includes(p));
+    return mode === 'show_only' ? logins.some(matches) : !logins.every(matches);
+}
+
+// @see _FEATUREBOOK/src/MP_MyPageTad.ts: feature_FU_filter_users()
 function ramApplyUsersFilter() {
     const enabled = localStorage.getItem(RAM_LS_FILTER_USERS) === '1';
     const mode = localStorage.getItem(RAM_LS_FILTER_USERS_MODE) === 'show_only' ? 'show_only' : 'hide';
@@ -321,15 +329,8 @@ function ramApplyUsersFilter() {
     const $text = $('#ram-filter-users-text');
     if ($text.val() !== text) $text.val(text);
 
-    const patterns = text.toLowerCase().split(/[\s,]+/).filter(p => p.length > 0);
-    const active = enabled && patterns.length > 0;
     $('[data-authors]').each(function () {
-        let visible = true;
-        if (active) {
-            const logins = (this.getAttribute('data-authors') || '').toLowerCase().split(',').filter(l => l.length > 0);
-            const match = logins.some(login => patterns.some(p => login.includes(p)));
-            visible = mode === 'hide' ? !match : match;
-        }
+        const visible = !enabled || ramUsersFilterIsVisible(mode, text, this.getAttribute('data-authors'));
         $(this).toggleClass('ram-hidden', !visible);
     });
     // hide the project groups that remain w/o visible lines/rows
@@ -485,4 +486,8 @@ function ramInitMyPageDisplay(config, contentParams) {
         if (sort.length > 1) sort.pop();
         ramSetTableSort(sort);
     });
+}
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = { ramUsersFilterIsVisible };
 }

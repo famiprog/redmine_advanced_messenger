@@ -274,12 +274,12 @@ module AdvancedMessengerHelper
     end
 
     # Icon before the name of the issue/topic: like the red/orange link, but the target note/message is also marked as "Read".
-    # Always rendered (in dev mode); shown only if the action is enabled in the header (CSS, w/o reload). @see MyPageTad.feature_DM_dev_mode
+    # Always rendered (in dev mode); shown only if the action is enabled in the header (CSS, w/o reload). @see MP_MyPageTad.feature_DM_dev_mode
     def dev_go_mark_read_link(unread_link)
         "<a href='#{unread_link}&mark_read=1' class='ram-dev-go-mark-read ram-dev-go-mark-read-icon' title='#{ERB::Util.h(t(:my_page_dev_go_to_first_mark_read))}'></a>"
     end
 
-    # Logins of the authors of all the counted notes/messages (not only of the last one). @see MyPageTad.feature_FU_filter_users
+    # Logins of the authors of all the counted notes/messages (not only of the last one). @see MP_MyPageTad.feature_FU_filter_users
     def notification_authors_attr(notification_status)
         "data-authors='#{ERB::Util.h(notification_status.author_logins.join(','))}'"
     end
@@ -294,7 +294,7 @@ module AdvancedMessengerHelper
         s
     end
 
-    # [key, label, css class of the cell, numeric sort?]; @see MyPageTad.feature_DAT_display_as_table
+    # [key, label, css class of the cell, numeric sort?]; @see MP_MyPageTad.feature_DAT_display_as_table
     # Keys are used in local storage (sort criteria), so don't rename them lightly.
     def ram_table_columns
         [
@@ -365,7 +365,7 @@ module AdvancedMessengerHelper
     end
 
     # Standard Redmine table visuals. Rows carry `data-sort-<key>` attributes; sorting is done client side.
-    # @see MyPageTad.feature_DAT_display_as_table
+    # @see MP_MyPageTad.feature_DAT_display_as_table
     def render_notifications_table(notification_statuses, read_status, links, dev_mode: false)
         columns = ram_table_columns
         s  = "<div class='autoscroll'><table class='list issues odd-even ram-notifications-table'>"
@@ -387,7 +387,7 @@ module AdvancedMessengerHelper
         s
     end
 
-    # Red/orange link: the target note/message is computed on click. @see MyPageTad.feature_LUL_lazy_unread_link
+    # Red/orange link: the target note/message is computed on click. @see MP_MyPageTad.feature_LUL_lazy_unread_link
     def issue_go_to_link(issue, go_to)
         "/advanced_messenger/#{issue.id}/-1/mark_not_visible_journals_as_ignored_and_redirect?go_to=#{go_to}"
     end
@@ -396,8 +396,8 @@ module AdvancedMessengerHelper
         "/advanced_messenger/#{topic.board_id}/#{topic.id}/-1/-1/mark_not_visible_messages_as_ignored_and_redirect?go_to=#{go_to}"
     end
 
-    # Renders only the variant needed (lines or table; flat or grouped by project). @see MyPageTad.feature_AJX_render_only_needed_variant
-    # Table (@see MyPageTad.feature_DAT_display_as_table) or legacy lines (@see MyPageTad.feature_lineDisplay)
+    # Renders only the variant needed (lines or table; flat or grouped by project). @see MP_MyPageTad.feature_AJX_render_only_needed_variant
+    # Table (@see MP_MyPageTad.feature_DAT_display_as_table) or legacy lines (@see MP_MyPageTad.feature_lineDisplay)
     def render_notifications_list(notification_statuses, user, read_status, links, as_table:, show_project:, dev_mode: false)
         return render_notifications_table(notification_statuses, read_status, links, dev_mode: dev_mode) if as_table
         ul_attrs = show_project ? "style='list-style-type: none; padding-inline-start: 15px; font-weight: bold;'" : "class='my-page-project-notifications'"
@@ -408,9 +408,9 @@ module AdvancedMessengerHelper
         s + "</ul>"
     end
 
-    # Pagination: @see MyPageTad.feature_PAG_pagination
+    # Pagination: @see MP_MyPageTad.feature_PAG_pagination
     # scope_issue: only this issue and its subtasks; no forum sections. @see BottomRightPanelTad.feature_SN_show_notifications
-    # dev_mode: renders the icons of the dev mode actions. @see MyPageTad.feature_DM_dev_mode
+    # dev_mode: renders the icons of the dev mode actions. @see MP_MyPageTad.feature_DM_dev_mode
     def generate_notifications_content(user = User.current, for_javascript = false, as_table: true, group_by_projects: false, show_all: false, scope_issue: nil, dev_mode: false)
         # Temporarily switch to the target user for notification calculations
         original_user = User.current

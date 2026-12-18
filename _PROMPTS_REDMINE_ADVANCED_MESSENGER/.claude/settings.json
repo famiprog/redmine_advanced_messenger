@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "timeout": 30,
+            "timeout": 120,
             "command": "npm i --prefix \"$HOME/.for-claude-crispico-scripts\" --fetch-timeout=3000 --fetch-retries=0 @crispico/scripts@latest >/dev/null 2>&1 || true"
           }
         ]

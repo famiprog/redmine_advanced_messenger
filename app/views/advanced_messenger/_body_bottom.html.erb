@@ -192,10 +192,30 @@
             <% if @issue.is_a?(Issue) %>
                 // Embeds on top of the page the notifications component from My page; only this issue & its subtasks. Loaded only on click.
                 // @see BottomRightPanelTad.feature_SN_show_notifications
+                // Redmine's sticky issue header appears whenever the subject is out of the viewport, including when the
+                // embedded component pushes it *below* the fold; then it covers the top menu even when scrolled to top.
+                // So while the component is shown, we suppress the sticky header as long as the subject is below the viewport.
+                let ramStickyHeaderObserver = null;
+                function ramSetupStickyHeaderFix() {
+                    const original = document.querySelector('[data-sticky-issue-header-target="original"]');
+                    const sticky = document.getElementById("sticky-issue-header");
+                    if (!original || !sticky || !window.IntersectionObserver) return;
+                    ramStickyHeaderObserver = new IntersectionObserver(([entry]) => {
+                        sticky.classList.toggle("ram-subject-below", !entry.isIntersecting && entry.boundingClientRect.top > 0);
+                    }, { threshold: 0 });
+                    ramStickyHeaderObserver.observe(original);
+                }
+                function ramTeardownStickyHeaderFix() {
+                    ramStickyHeaderObserver?.disconnect();
+                    ramStickyHeaderObserver = null;
+                    document.getElementById("sticky-issue-header")?.classList.remove("ram-subject-below");
+                }
+
                 $("#ram-show-notifications-link").on("click", function(e) {
                     e.preventDefault();
                     const $link = $(this);
                     if ($("#ram-issue-notifications").length > 0) {
+                        ramTeardownStickyHeaderFix();
                         $("#ram-issue-notifications").remove();
                         $link.html('<%= escape_javascript(t(:notifications_dialog_show_notifications)) %><br />');
                         return;
@@ -208,6 +228,7 @@
                         "</div>"
                     );
                     $link.html('<%= escape_javascript(t(:notifications_dialog_hide_notifications)) %><br />');
+                    ramSetupStickyHeaderFix();
                     ramInitMyPageDisplay(<%= raw(ram_table_config_json) %>, { issue_id: <%= @issue.id %> });
                     $("#ram-issue-notifications")[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
                 });

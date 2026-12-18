@@ -264,7 +264,7 @@ body.avatars-on div.journal {
   text-decoration: underline; /* optional, for link styling */
 }
 
-/* My page: display as table; @see _FEATUREBOOK/src/MyPageTad.ts: feature_DAT_display_as_table() */
+/* My page: display as table; @see _FEATUREBOOK/src/MP_MyPageTad.ts: feature_DAT_display_as_table() */
 table.ram-notifications-table {
   margin-top: 5px;
   margin-bottom: 10px;
@@ -284,7 +284,7 @@ table.ram-notifications-table td.ram-last-note-at {
   white-space: nowrap;
 }
 
-/* My page: dev mode; @see _FEATUREBOOK/src/MyPageTad.ts: feature_DM_dev_mode() */
+/* My page: dev mode; @see _FEATUREBOOK/src/MP_MyPageTad.ts: feature_DM_dev_mode() */
 .ram-dev-go-mark-read-icon {
   display: inline-block;
   width: 16px;
@@ -299,4 +299,9 @@ a.ram-dev-go-mark-read {
 
 body.ram-dev-go-mark-read-on a.ram-dev-go-mark-read {
   display: inline-block;
+}
+
+/* @see BottomRightPanelTad.feature_SN_show_notifications: when the embedded notifications push the issue subject below the viewport, Redmine's sticky header must not show (it would cover the top menu) */
+div#sticky-issue-header.is-visible.ram-subject-below {
+  display: none;
 }

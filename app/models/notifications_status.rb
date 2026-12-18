@@ -3,7 +3,7 @@ class NotificationsStatus
     attr_accessor :user
     attr_accessor :parent
     attr_accessor :last_notification
-    # logins of the authors of the counted notes/messages; @see MyPageTad.feature_FU_filter_users
+    # logins of the authors of the counted notes/messages; @see MP_MyPageTad.feature_FU_filter_users
     attr_reader :author_logins
 
     def initialize(count = 0, user = nil, parent = nil)

@@ -29,12 +29,9 @@ module IssuesAndMessagesControllersSharedPatch
             expanded = true
           end 
           #==========Add the content preview besides the actual content and hide/show the content/content preview==============
+          # Inserted by string concatenation (not as a gsub replacement), so `\` needs no escaping
+          # (see https://redmine.xops-online.com/issues/35061)
           truncated_notes = CGI::escapeHTML(getPreview.call(entity))
-          # This was added because of https://redmine.xops-online.com/issues/35061
-          # This happens because `truncated_notes` goes as the second parameter (the `replacement` parameter) of the gsub function.
-          # And inside this `replacement` there can be some special constructions: https://www.rubydoc.info/stdlib/core/String:gsub 
-          # As the above documentation suggests, the `\` should be escaped, if we want to prevent the interpretation of those constructions
-          truncated_notes = truncated_notes.gsub("\\", "\\\\\\\\")
           if (read_by_current_user != nil && read_by_current_user["read"] != nil) 
             if (read_by_current_user["read"] == AdvancedMessengerHelper::UNREAD) 
               note_preview = "<span class='collapse-message-unread'>
@@ -61,16 +58,23 @@ module IssuesAndMessagesControllersSharedPatch
                             </span>"
           end
 
-          to_replace = getRegExToHideContent.call(entity.id.to_s)
-          with = "\\1
-                  <div class='message-content #{!expanded ? " ram-hidden" : ""}'>
-                    \\2
-                  </div>
+          # The regex matches up to (and including) the opening tag of the content div (e.g. <div id="journal-42-notes" class="wiki">).
+          # Its closing tag is searched by counting the nested divs: the content may contain divs, e.g.
+          # Redmine >= 6 wraps each code block in <div class="pre-wrapper"> (see Redmine::WikiFormatting::CopypreScrubber)
+          body = response.body
+          match = body.match(/#{getRegExToHideContent.call(entity.id.to_s)}/)
+          content_start = match&.end(0)
+          content_end = content_start && find_matching_closing_div(body, content_start)
+          if content_end
+            response.body = body[0...content_start] +
+                  "<div class='message-content #{!expanded ? " ram-hidden" : ""}'>" +
+                    body[content_start...content_end] +
+                  "</div>
                   <p class='message-preview #{expanded ? " ram-hidden" : ""}'> 
                     #{!expanded ? note_preview : ""} 
-                  </p>
-                  \\3"                
-          response.body = response.body.gsub(/#{to_replace}/, with)
+                  </p>" +
+                  body[content_end..]
+          end
           
           #==========In case not expanded hide other elements(e.g : .details, .thumbnails, .attachments divs)==============
           if !expanded
@@ -79,6 +83,25 @@ module IssuesAndMessagesControllersSharedPatch
             end  
           end  
         end
+      end
+
+      private
+
+      # Returns the index of the </div> closing the div whose content starts at `from`, skipping the nested divs; nil if not found.
+      # The content is sanitized wiki HTML, so a literal "<div" in text is escaped as "&lt;div" and doesn't disturb the count.
+      def find_matching_closing_div(html, from)
+        depth = 0
+        pos = from
+        while (tag = html.match(/<(\/)?div\b[^>]*>/i, pos))
+          if tag[1]
+            return tag.begin(0) if depth == 0
+            depth -= 1
+          else
+            depth += 1
+          end
+          pos = tag.end(0)
+        end
+        nil
       end
     end    
 end

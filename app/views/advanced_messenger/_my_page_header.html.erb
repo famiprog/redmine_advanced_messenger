@@ -1,5 +1,5 @@
 <%# Header for "My page" and "Notifications for user". Inputs are synced from local storage by ramInitMyPageDisplay(). %>
-<%# `Dev mode`: only for admins, and only when the notifications are the ones of the current user. @see MyPageTad.feature_DM_dev_mode %>
+<%# `Dev mode`: only for admins, and only when the notifications are the ones of the current user. @see MP_MyPageTad.feature_DM_dev_mode %>
 <% show_dev_mode = local_assigns[:show_dev_mode] && User.current.admin? %>
 <div class="my-page-header">
   <div style="display: flex; align-items: center; justify-content: space-between;">
@@ -38,7 +38,7 @@
     <input type="text" id="ram-filter-users-text" size="30">
   </div>
   <% if show_dev_mode %>
-    <%# @see MyPageTad.feature_DM_dev_mode %>
+    <%# @see MP_MyPageTad.feature_DM_dev_mode %>
     <div id="ram-dev-mode-bar" style="margin-top: 8px; display: none; align-items: center; gap: 20px;">
       <label style="cursor: pointer; display: flex; align-items: center;">
         <input type="checkbox" id="ram-dev-go-mark-read-toggle" style="margin-right: 8px;">

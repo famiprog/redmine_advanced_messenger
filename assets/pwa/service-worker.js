@@ -1,12 +1,19 @@
 const CACHE_NAME = "RedmineAdvancedMessenger"
 
-self.addEventListener("install", event =>
+self.addEventListener("install", event => {
+    // activate a new version right away, i.e. w/o waiting for all the PWA windows / My page tabs to be closed
+    // (this SW is stateless: network pass-through + notification clicks, so old and new versions can't conflict)
+    self.skipWaiting();
     event.waitUntil(
-        caches.open(CACHE_NAME).then(cache => {
-            cache.addAll(["offline.html"]);
-        })
-    )
-)
+        // returned, so that the install waits until offline.html is cached
+        caches.open(CACHE_NAME).then(cache => cache.addAll(["offline.html"]))
+    );
+})
+
+self.addEventListener("activate", event => {
+    // take control of the already open pages too (otherwise only from their next load)
+    event.waitUntil(self.clients.claim());
+})
 
 self.addEventListener('fetch', (event) => {
     event.respondWith(

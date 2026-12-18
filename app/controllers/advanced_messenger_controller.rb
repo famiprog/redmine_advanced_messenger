@@ -235,7 +235,7 @@ class AdvancedMessengerController < ApplicationController
   end
 
   # private helper method
-  # `?go_to=unread|read_briefly` => the target of the red/orange link is computed now, on click. @see MyPageTad.feature_LUL_lazy_unread_link
+  # `?go_to=unread|read_briefly` => the target of the red/orange link is computed now, on click. @see MP_MyPageTad.feature_LUL_lazy_unread_link
   def go_to_read_status
     case params[:go_to]
     when "unread" then UNREAD
@@ -255,7 +255,7 @@ class AdvancedMessengerController < ApplicationController
   end
 
   # private helper method
-  # `&mark_read=1` => the target of the go to is also marked as "Read". @see MyPageTad.feature_DM_dev_mode
+  # `&mark_read=1` => the target of the go to is also marked as "Read". @see MP_MyPageTad.feature_DM_dev_mode
   def mark_read?
     params[:mark_read] == "1"
   end
@@ -323,7 +323,7 @@ class AdvancedMessengerController < ApplicationController
   end
 
   # HTML of the notifications, for My page or "Notifications for user" (if `user_id`). Only the variant needed is rendered.
-  # @see MyPageTad.feature_AJX_render_only_needed_variant
+  # @see MP_MyPageTad.feature_AJX_render_only_needed_variant
   def notifications_content
     if !User.current.logged?
       Rails.logger.error("No logged in user")

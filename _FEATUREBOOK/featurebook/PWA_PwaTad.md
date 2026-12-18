@@ -5,7 +5,7 @@ Go to [Featurebook > Index](FEATUREBOOK.md)
 
 * [`@Scenario` `feature_INS_install()`](#feature_INS_install)
 * [`@Scenario` `feature_BDG_badge()`](#feature_BDG_badge)
-* [`@Scenario` `feature_LNK_links()`](#feature_LNK_links)
+* [`@Scenario` `feature_LNK_links_kiosk()`](#feature_LNK_links_kiosk)
 * [`@Scenario` `feature_NTF_notification()`](#feature_NTF_notification)
 * [`@Scenario` `feature_NTC_notification_click()`](#feature_NTC_notification_click)
 
@@ -47,20 +47,20 @@ Thanks to this feature, we enable near real time communication capabilities. I.e
 </td></tr>
 </table>
 
-<a id="feature_LNK_links"></a>
+<a id="feature_LNK_links_kiosk"></a>
 <table>
 <tr><td> 
 
-`@Scenario` `feature_LNK_links()`<br />
+`@Scenario` `feature_LNK_links_kiosk()`<br />
 </td></tr>
 <tr><td>
 
-In the installed app, links are opened in the OS browser. The app itself always shows `My page`.
+The app is considered in "kiosK" mode. Links are opened in the OS browser. The app itself always shows `My page`.
 
 <details>
 <summary>Technical note (click to expand)</summary>
 
-* Opening in the browser: as there isn't native functionality to support this use case, we use the hack: on click: we modify all the links from the DOM by adding `target="_blank"`.
+* Opening in the browser: as there isn't native functionality to support this use case, we use the hack: we intercept navigation events. We "prevent default" and direct the link to new window.
 * Always `My page`: for most cases, we should be covered by the above. And there is also a timer that periodically checks that we are still on `My page`. And if not => redirect.
 
 </details>

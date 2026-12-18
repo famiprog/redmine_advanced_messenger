@@ -8,7 +8,7 @@ class AdvancedMessengerSettings
 
     MAX_ISSUES_INITIAL_DISPLAY_DEFAULT = 50
 
-    # nil => show all. @see MyPageTad.feature_PAG_pagination
+    # nil => show all. @see MP_MyPageTad.feature_PAG_pagination
     # Setting absent (e.g. settings saved before this setting existed) => default; present but empty => show all.
     def self.max_issues_initial_display
         settings = Setting.plugin_redmine_advanced_messenger

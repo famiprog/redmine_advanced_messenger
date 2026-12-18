@@ -95,9 +95,13 @@ class MP_MyPageTad {
      * 
      * The header shows a checkbox: `Filter users`. On click, a new line appears in the header:
      * 
-     * * Combobox: `Hide` / `Show only`
-     * * "the users w/ logins %like%:"
+     * * Combobox: `Hide (if all notifications match ...)` / `Show (if at least one notification matches ...)`
+     * * "... users w/ logins %like% (use , for multiple values):"
      * * Textbox
+     * 
+     * Use cases are around our bot users:
+     * * "show" `email` => I see all tasks of type email
+     * * "hide" `bot...` e.g. for reminders => Hide where all notifications are from `bot...`; if mix bot/human: show
      */
     @Scenario
     feature_FU_filter_users() {
